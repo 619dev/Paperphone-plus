@@ -125,8 +125,11 @@ pub async fn run_schema(pool: &sqlx::MySqlPool) {
         .execute(pool).await.expect("Unified group roster migration incomplete");
 
     // Sender keys also belong to authenticated foreign group members.
+    // MySQL can expose metadata identifiers as binary-collated strings.
+    // Convert both columns so SQLx receives UTF-8 text on every installation.
     let constraints: Vec<(String, String)> = sqlx::query_as(
-        "SELECT DISTINCT TABLE_NAME, CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+        "SELECT DISTINCT CONVERT(TABLE_NAME USING utf8mb4), CONVERT(CONSTRAINT_NAME USING utf8mb4)
+         FROM information_schema.KEY_COLUMN_USAGE
          WHERE TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='users'
            AND TABLE_NAME IN ('group_sender_keys', 'group_sender_key_distributions')"
     ).fetch_all(pool).await.expect("Unable to inspect group identity constraints");
