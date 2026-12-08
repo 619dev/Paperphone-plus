@@ -93,20 +93,22 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="logout-btn" onclick="doLogout()" id="logout-btn"></button>
 </div>
 <div class="stats" id="stats"></div>
+<section class="reports" id="directory"></section>
+<section class="reports" id="federation"></section>
 <div class="filters" id="filters"></div>
 <div class="reports" id="reports"></div>
 </div>
 <script>
 const BASE='{{ADMIN_PATH}}';
 const I={
-en:{login:'Log In',subtitle:'Content Moderation Dashboard',logout:'Logout',users:'Users',pending:'Pending',total_reports:'Total Reports',blocks:'Blocks',filter_all:'All',filter_pending:'Pending',filter_reviewed:'Reviewed',filter_dismissed:'Dismissed',reporter:'Reporter',target:'Target',reason:'Reason',time:'Time',detail:'Detail',review:'Review',dismiss:'Dismiss',delete_content:'Delete Content',ban_user:'Ban User',confirm_ban:'This will permanently delete the user and all their data. Continue?',confirm_delete:'Delete this content?',no_reports:'No reports found',invalid_pwd:'Invalid password',badge_pending:'Pending',badge_reviewed:'Reviewed',badge_dismissed:'Dismissed',reason_offensive:'Offensive',reason_spam:'Spam',reason_harassment:'Harassment',reason_violence:'Violence',reason_misinformation:'Misinfo',reason_other:'Other',view_content:'View Content',hide_content:'Hide Content',content_deleted:'Content has been deleted',loading:'Loading...'},
-zh:{login:'登录',subtitle:'内容审核管理面板',logout:'退出',users:'用户数',pending:'待处理',total_reports:'总举报',blocks:'拉黑数',filter_all:'全部',filter_pending:'待处理',filter_reviewed:'已审核',filter_dismissed:'已驳回',reporter:'举报人',target:'目标',reason:'原因',time:'时间',detail:'详情',review:'审核通过',dismiss:'驳回',delete_content:'删除内容',ban_user:'封禁用户',confirm_ban:'此操作将永久删除该用户及其所有数据，是否继续？',confirm_delete:'确定删除此内容？',no_reports:'暂无举报',invalid_pwd:'密码错误',badge_pending:'待处理',badge_reviewed:'已审核',badge_dismissed:'已驳回',reason_offensive:'不当内容',reason_spam:'垃圾信息',reason_harassment:'骚扰',reason_violence:'暴力',reason_misinformation:'虚假信息',reason_other:'其他',view_content:'查看内容',hide_content:'收起内容',content_deleted:'该内容已被删除',loading:'加载中...'},
-ja:{login:'ログイン',subtitle:'コンテンツモデレーション',logout:'ログアウト',users:'ユーザー',pending:'未処理',total_reports:'報告総数',blocks:'ブロック',filter_all:'すべて',filter_pending:'未処理',filter_reviewed:'確認済',filter_dismissed:'却下',reporter:'報告者',target:'対象',reason:'理由',time:'日時',detail:'詳細',review:'確認',dismiss:'却下',delete_content:'コンテンツ削除',ban_user:'ユーザーBAN',confirm_ban:'ユーザーとすべてのデータを永久に削除しますか？',confirm_delete:'このコンテンツを削除しますか？',no_reports:'報告なし',invalid_pwd:'パスワードが違います',badge_pending:'未処理',badge_reviewed:'確認済',badge_dismissed:'却下',reason_offensive:'不適切',reason_spam:'スパム',reason_harassment:'嫌がらせ',reason_violence:'暴力',reason_misinformation:'誤情報',reason_other:'その他',view_content:'コンテンツ表示',hide_content:'閉じる',content_deleted:'コンテンツは削除されました',loading:'読み込み中...'},
-ko:{login:'로그인',subtitle:'콘텐츠 관리 대시보드',logout:'로그아웃',users:'사용자',pending:'대기중',total_reports:'총 신고',blocks:'차단',filter_all:'전체',filter_pending:'대기중',filter_reviewed:'검토됨',filter_dismissed:'기각',reporter:'신고자',target:'대상',reason:'사유',time:'시간',detail:'상세',review:'검토',dismiss:'기각',delete_content:'콘텐츠 삭제',ban_user:'사용자 차단',confirm_ban:'사용자와 모든 데이터를 영구 삭제하시겠습니까?',confirm_delete:'이 콘텐츠를 삭제하시겠습니까?',no_reports:'신고 없음',invalid_pwd:'비밀번호 오류',badge_pending:'대기중',badge_reviewed:'검토됨',badge_dismissed:'기각',reason_offensive:'부적절',reason_spam:'스팸',reason_harassment:'괴롭힘',reason_violence:'폭력',reason_misinformation:'허위정보',reason_other:'기타',view_content:'콘텐츠 보기',hide_content:'닫기',content_deleted:'콘텐츠가 삭제되었습니다',loading:'로딩...'},
-fr:{login:'Connexion',subtitle:'Modération de contenu',logout:'Déconnexion',users:'Utilisateurs',pending:'En attente',total_reports:'Signalements',blocks:'Blocages',filter_all:'Tous',filter_pending:'En attente',filter_reviewed:'Examiné',filter_dismissed:'Rejeté',reporter:'Signaleur',target:'Cible',reason:'Raison',time:'Date',detail:'Détail',review:'Examiner',dismiss:'Rejeter',delete_content:'Supprimer',ban_user:'Bannir',confirm_ban:'Supprimer définitivement cet utilisateur et toutes ses données ?',confirm_delete:'Supprimer ce contenu ?',no_reports:'Aucun signalement',invalid_pwd:'Mot de passe incorrect',badge_pending:'En attente',badge_reviewed:'Examiné',badge_dismissed:'Rejeté',reason_offensive:'Offensant',reason_spam:'Spam',reason_harassment:'Harcèlement',reason_violence:'Violence',reason_misinformation:'Désinformation',reason_other:'Autre',view_content:'Voir le contenu',hide_content:'Masquer',content_deleted:'Le contenu a été supprimé',loading:'Chargement...'},
-de:{login:'Anmelden',subtitle:'Inhaltsmoderation',logout:'Abmelden',users:'Benutzer',pending:'Ausstehend',total_reports:'Meldungen',blocks:'Blockiert',filter_all:'Alle',filter_pending:'Ausstehend',filter_reviewed:'Geprüft',filter_dismissed:'Abgelehnt',reporter:'Melder',target:'Ziel',reason:'Grund',time:'Zeit',detail:'Detail',review:'Prüfen',dismiss:'Ablehnen',delete_content:'Löschen',ban_user:'Sperren',confirm_ban:'Benutzer und alle Daten dauerhaft löschen?',confirm_delete:'Diesen Inhalt löschen?',no_reports:'Keine Meldungen',invalid_pwd:'Falsches Passwort',badge_pending:'Ausstehend',badge_reviewed:'Geprüft',badge_dismissed:'Abgelehnt',reason_offensive:'Anstößig',reason_spam:'Spam',reason_harassment:'Belästigung',reason_violence:'Gewalt',reason_misinformation:'Falschinfo',reason_other:'Sonstiges',view_content:'Inhalt anzeigen',hide_content:'Ausblenden',content_deleted:'Inhalt wurde gelöscht',loading:'Laden...'},
-es:{login:'Iniciar sesión',subtitle:'Panel de moderación',logout:'Cerrar sesión',users:'Usuarios',pending:'Pendiente',total_reports:'Reportes',blocks:'Bloqueos',filter_all:'Todos',filter_pending:'Pendiente',filter_reviewed:'Revisado',filter_dismissed:'Descartado',reporter:'Reportador',target:'Objetivo',reason:'Razón',time:'Fecha',detail:'Detalle',review:'Revisar',dismiss:'Descartar',delete_content:'Eliminar',ban_user:'Banear',confirm_ban:'¿Eliminar permanentemente este usuario y todos sus datos?',confirm_delete:'¿Eliminar este contenido?',no_reports:'Sin reportes',invalid_pwd:'Contraseña incorrecta',badge_pending:'Pendiente',badge_reviewed:'Revisado',badge_dismissed:'Descartado',reason_offensive:'Ofensivo',reason_spam:'Spam',reason_harassment:'Acoso',reason_violence:'Violencia',reason_misinformation:'Desinformación',reason_other:'Otro',view_content:'Ver contenido',hide_content:'Ocultar',content_deleted:'El contenido ha sido eliminado',loading:'Cargando...'},
-ru:{login:'Войти',subtitle:'Панель модерации',logout:'Выход',users:'Пользователи',pending:'Ожидает',total_reports:'Жалобы',blocks:'Блокировки',filter_all:'Все',filter_pending:'Ожидает',filter_reviewed:'Рассмотрено',filter_dismissed:'Отклонено',reporter:'Отправитель',target:'Цель',reason:'Причина',time:'Дата',detail:'Подробности',review:'Рассмотреть',dismiss:'Отклонить',delete_content:'Удалить',ban_user:'Забанить',confirm_ban:'Удалить пользователя и все данные навсегда?',confirm_delete:'Удалить контент?',no_reports:'Нет жалоб',invalid_pwd:'Неверный пароль',badge_pending:'Ожидает',badge_reviewed:'Рассмотрено',badge_dismissed:'Отклонено',reason_offensive:'Оскорбление',reason_spam:'Спам',reason_harassment:'Травля',reason_violence:'Насилие',reason_misinformation:'Дезинфо',reason_other:'Другое',view_content:'Просмотр',hide_content:'Скрыть',content_deleted:'Контент был удалён',loading:'Загрузка...'}
+en:{server_address:"Server address",federation_servers:"Federated timeline servers",enable:"Enable",disable:"Disable",repair_all:"Repair all friendships",repair_user:"Repair friendships",registered:"Registered",groups:"Groups",members:"Members",previous:"Previous",next:"Next",confirm_repair:"Run friendship repair?",repair_count:"Relationships repaired",operation_failed:"Operation failed",login:'Log In',subtitle:'Content Moderation Dashboard',logout:'Logout',users:'Users',pending:'Pending',total_reports:'Total Reports',blocks:'Blocks',filter_all:'All',filter_pending:'Pending',filter_reviewed:'Reviewed',filter_dismissed:'Dismissed',reporter:'Reporter',target:'Target',reason:'Reason',time:'Time',detail:'Detail',review:'Review',dismiss:'Dismiss',delete_content:'Delete Content',ban_user:'Ban User',confirm_ban:'This will permanently delete the user and all their data. Continue?',confirm_delete:'Delete this content?',no_reports:'No reports found',invalid_pwd:'Invalid password',badge_pending:'Pending',badge_reviewed:'Reviewed',badge_dismissed:'Dismissed',reason_offensive:'Offensive',reason_spam:'Spam',reason_harassment:'Harassment',reason_violence:'Violence',reason_misinformation:'Misinfo',reason_other:'Other',view_content:'View Content',hide_content:'Hide Content',content_deleted:'Content has been deleted',loading:'Loading...'},
+zh:{server_address:"服务器地址",federation_servers:"跨服时间线服务器",enable:"启用",disable:"停用",repair_all:"一键修复所有好友关系",repair_user:"修复该用户的好友关系",registered:"注册时间",groups:"群聊",members:"成员数",previous:"上一页",next:"下一页",confirm_repair:"确认修复好友关系？",repair_count:"已修复的好友关系",operation_failed:"操作失败",login:'登录',subtitle:'内容审核管理面板',logout:'退出',users:'用户数',pending:'待处理',total_reports:'总举报',blocks:'拉黑数',filter_all:'全部',filter_pending:'待处理',filter_reviewed:'已审核',filter_dismissed:'已驳回',reporter:'举报人',target:'目标',reason:'原因',time:'时间',detail:'详情',review:'审核通过',dismiss:'驳回',delete_content:'删除内容',ban_user:'封禁用户',confirm_ban:'此操作将永久删除该用户及其所有数据，是否继续？',confirm_delete:'确定删除此内容？',no_reports:'暂无举报',invalid_pwd:'密码错误',badge_pending:'待处理',badge_reviewed:'已审核',badge_dismissed:'已驳回',reason_offensive:'不当内容',reason_spam:'垃圾信息',reason_harassment:'骚扰',reason_violence:'暴力',reason_misinformation:'虚假信息',reason_other:'其他',view_content:'查看内容',hide_content:'收起内容',content_deleted:'该内容已被删除',loading:'加载中...'},
+ja:{server_address:"サーバーアドレス",federation_servers:"連合タイムラインのサーバー",enable:"有効化",disable:"無効化",repair_all:"すべてのフレンド関係を修復",repair_user:"このユーザーのフレンド関係を修復",registered:"登録日時",groups:"グループ",members:"メンバー数",previous:"前へ",next:"次へ",confirm_repair:"フレンド関係を修復しますか？",repair_count:"修復した関係",operation_failed:"操作に失敗しました",login:'ログイン',subtitle:'コンテンツモデレーション',logout:'ログアウト',users:'ユーザー',pending:'未処理',total_reports:'報告総数',blocks:'ブロック',filter_all:'すべて',filter_pending:'未処理',filter_reviewed:'確認済',filter_dismissed:'却下',reporter:'報告者',target:'対象',reason:'理由',time:'日時',detail:'詳細',review:'確認',dismiss:'却下',delete_content:'コンテンツ削除',ban_user:'ユーザーBAN',confirm_ban:'ユーザーとすべてのデータを永久に削除しますか？',confirm_delete:'このコンテンツを削除しますか？',no_reports:'報告なし',invalid_pwd:'パスワードが違います',badge_pending:'未処理',badge_reviewed:'確認済',badge_dismissed:'却下',reason_offensive:'不適切',reason_spam:'スパム',reason_harassment:'嫌がらせ',reason_violence:'暴力',reason_misinformation:'誤情報',reason_other:'その他',view_content:'コンテンツ表示',hide_content:'閉じる',content_deleted:'コンテンツは削除されました',loading:'読み込み中...'},
+ko:{server_address:"서버 주소",federation_servers:"연합 타임라인 서버",enable:"활성화",disable:"비활성화",repair_all:"모든 친구 관계 복구",repair_user:"이 사용자의 친구 관계 복구",registered:"가입 일시",groups:"그룹",members:"멤버 수",previous:"이전",next:"다음",confirm_repair:"친구 관계를 복구할까요?",repair_count:"복구한 친구 관계",operation_failed:"작업 실패",login:'로그인',subtitle:'콘텐츠 관리 대시보드',logout:'로그아웃',users:'사용자',pending:'대기중',total_reports:'총 신고',blocks:'차단',filter_all:'전체',filter_pending:'대기중',filter_reviewed:'검토됨',filter_dismissed:'기각',reporter:'신고자',target:'대상',reason:'사유',time:'시간',detail:'상세',review:'검토',dismiss:'기각',delete_content:'콘텐츠 삭제',ban_user:'사용자 차단',confirm_ban:'사용자와 모든 데이터를 영구 삭제하시겠습니까?',confirm_delete:'이 콘텐츠를 삭제하시겠습니까?',no_reports:'신고 없음',invalid_pwd:'비밀번호 오류',badge_pending:'대기중',badge_reviewed:'검토됨',badge_dismissed:'기각',reason_offensive:'부적절',reason_spam:'스팸',reason_harassment:'괴롭힘',reason_violence:'폭력',reason_misinformation:'허위정보',reason_other:'기타',view_content:'콘텐츠 보기',hide_content:'닫기',content_deleted:'콘텐츠가 삭제되었습니다',loading:'로딩...'},
+fr:{server_address:"Adresse du serveur",federation_servers:"Serveurs de fils fédérés",enable:"Activer",disable:"Désactiver",repair_all:"Réparer toutes les relations",repair_user:"Réparer les relations de ce compte",registered:"Inscription",groups:"Groupes",members:"Membres",previous:"Précédent",next:"Suivant",confirm_repair:"Réparer les relations entre amis ?",repair_count:"Relations réparées",operation_failed:"Échec de l’opération",login:'Connexion',subtitle:'Modération de contenu',logout:'Déconnexion',users:'Utilisateurs',pending:'En attente',total_reports:'Signalements',blocks:'Blocages',filter_all:'Tous',filter_pending:'En attente',filter_reviewed:'Examiné',filter_dismissed:'Rejeté',reporter:'Signaleur',target:'Cible',reason:'Raison',time:'Date',detail:'Détail',review:'Examiner',dismiss:'Rejeter',delete_content:'Supprimer',ban_user:'Bannir',confirm_ban:'Supprimer définitivement cet utilisateur et toutes ses données ?',confirm_delete:'Supprimer ce contenu ?',no_reports:'Aucun signalement',invalid_pwd:'Mot de passe incorrect',badge_pending:'En attente',badge_reviewed:'Examiné',badge_dismissed:'Rejeté',reason_offensive:'Offensant',reason_spam:'Spam',reason_harassment:'Harcèlement',reason_violence:'Violence',reason_misinformation:'Désinformation',reason_other:'Autre',view_content:'Voir le contenu',hide_content:'Masquer',content_deleted:'Le contenu a été supprimé',loading:'Chargement...'},
+de:{server_address:"Serveradresse",federation_servers:"Server für föderierte Chroniken",enable:"Aktivieren",disable:"Deaktivieren",repair_all:"Alle Freundschaften reparieren",repair_user:"Freundschaften dieses Kontos reparieren",registered:"Registriert",groups:"Gruppen",members:"Mitglieder",previous:"Zurück",next:"Weiter",confirm_repair:"Freundschaften reparieren?",repair_count:"Reparierte Freundschaften",operation_failed:"Vorgang fehlgeschlagen",login:'Anmelden',subtitle:'Inhaltsmoderation',logout:'Abmelden',users:'Benutzer',pending:'Ausstehend',total_reports:'Meldungen',blocks:'Blockiert',filter_all:'Alle',filter_pending:'Ausstehend',filter_reviewed:'Geprüft',filter_dismissed:'Abgelehnt',reporter:'Melder',target:'Ziel',reason:'Grund',time:'Zeit',detail:'Detail',review:'Prüfen',dismiss:'Ablehnen',delete_content:'Löschen',ban_user:'Sperren',confirm_ban:'Benutzer und alle Daten dauerhaft löschen?',confirm_delete:'Diesen Inhalt löschen?',no_reports:'Keine Meldungen',invalid_pwd:'Falsches Passwort',badge_pending:'Ausstehend',badge_reviewed:'Geprüft',badge_dismissed:'Abgelehnt',reason_offensive:'Anstößig',reason_spam:'Spam',reason_harassment:'Belästigung',reason_violence:'Gewalt',reason_misinformation:'Falschinfo',reason_other:'Sonstiges',view_content:'Inhalt anzeigen',hide_content:'Ausblenden',content_deleted:'Inhalt wurde gelöscht',loading:'Laden...'},
+es:{server_address:"Dirección del servidor",federation_servers:"Servidores de cronologías federadas",enable:"Activar",disable:"Desactivar",repair_all:"Reparar todas las amistades",repair_user:"Reparar las amistades de esta cuenta",registered:"Registro",groups:"Grupos",members:"Miembros",previous:"Anterior",next:"Siguiente",confirm_repair:"¿Reparar las amistades?",repair_count:"Amistades reparadas",operation_failed:"La operación falló",login:'Iniciar sesión',subtitle:'Panel de moderación',logout:'Cerrar sesión',users:'Usuarios',pending:'Pendiente',total_reports:'Reportes',blocks:'Bloqueos',filter_all:'Todos',filter_pending:'Pendiente',filter_reviewed:'Revisado',filter_dismissed:'Descartado',reporter:'Reportador',target:'Objetivo',reason:'Razón',time:'Fecha',detail:'Detalle',review:'Revisar',dismiss:'Descartar',delete_content:'Eliminar',ban_user:'Banear',confirm_ban:'¿Eliminar permanentemente este usuario y todos sus datos?',confirm_delete:'¿Eliminar este contenido?',no_reports:'Sin reportes',invalid_pwd:'Contraseña incorrecta',badge_pending:'Pendiente',badge_reviewed:'Revisado',badge_dismissed:'Descartado',reason_offensive:'Ofensivo',reason_spam:'Spam',reason_harassment:'Acoso',reason_violence:'Violencia',reason_misinformation:'Desinformación',reason_other:'Otro',view_content:'Ver contenido',hide_content:'Ocultar',content_deleted:'El contenido ha sido eliminado',loading:'Cargando...'},
+ru:{server_address:"Адрес сервера",federation_servers:"Серверы федеративных лент",enable:"Включить",disable:"Отключить",repair_all:"Восстановить все связи друзей",repair_user:"Восстановить связи этого пользователя",registered:"Дата регистрации",groups:"Группы",members:"Участники",previous:"Назад",next:"Далее",confirm_repair:"Восстановить связи друзей?",repair_count:"Восстановлено связей",operation_failed:"Ошибка операции",login:'Войти',subtitle:'Панель модерации',logout:'Выход',users:'Пользователи',pending:'Ожидает',total_reports:'Жалобы',blocks:'Блокировки',filter_all:'Все',filter_pending:'Ожидает',filter_reviewed:'Рассмотрено',filter_dismissed:'Отклонено',reporter:'Отправитель',target:'Цель',reason:'Причина',time:'Дата',detail:'Подробности',review:'Рассмотреть',dismiss:'Отклонить',delete_content:'Удалить',ban_user:'Забанить',confirm_ban:'Удалить пользователя и все данные навсегда?',confirm_delete:'Удалить контент?',no_reports:'Нет жалоб',invalid_pwd:'Неверный пароль',badge_pending:'Ожидает',badge_reviewed:'Рассмотрено',badge_dismissed:'Отклонено',reason_offensive:'Оскорбление',reason_spam:'Спам',reason_harassment:'Травля',reason_violence:'Насилие',reason_misinformation:'Дезинфо',reason_other:'Другое',view_content:'Просмотр',hide_content:'Скрыть',content_deleted:'Контент был удалён',loading:'Загрузка...'}
 };
 let L='en',token=localStorage.getItem('admin_token');
 function t(k){return(I[L]||I.en)[k]||k}
@@ -127,7 +129,7 @@ async function doLogin(){
 }
 function doLogout(){token=null;localStorage.removeItem('admin_token');showLogin()}
 function showLogin(){$('login').style.display='flex';$('app').style.display='none';renderLogin()}
-function showApp(){$('login').style.display='none';$('app').style.display='block';renderAll();loadData()}
+function showApp(){$('login').style.display='none';$('app').style.display='block';renderAll();loadData();loadDirectory(0);loadFederation()}
 function renderLogin(){
   $('login-subtitle').textContent=t('subtitle');
   $('login-btn').textContent=t('login');
@@ -140,6 +142,8 @@ async function loadData(){
   renderAll();
 }
 function renderAll(){
+  renderDirectory();
+  renderFederation();
   renderLogin();
   // Lang selector
   const ls=$('lang-sel');ls.innerHTML='';
@@ -179,6 +183,77 @@ function renderAll(){
       <div class="content-preview" id="preview-${r.id}"></div>
     </div>`}).join('');
 }
+let directory, directoryOffset=0;
+async function loadDirectory(offset){
+  try{
+    directory=await api('/directory?offset='+offset);
+    directoryOffset=offset;
+    renderDirectory();
+  }catch{alert(t('operation_failed'))}
+}
+function renderDirectory(){
+  if(!directory)return;
+  $('directory').innerHTML=`
+    <h2>${t('users')}</h2>
+    <button type="button" class="btn" data-repair="all">${t('repair_all')}</button>
+    <ul>${directory.users.map((user,index)=>`<li>${esc(user.username)} · ${t('registered')} ${new Date(user.created_at).toLocaleString(L)}
+      <button type="button" class="btn" data-repair="${index}">${t('repair_user')}</button></li>`).join('')}</ul>
+    <h2>${t('groups')} (${directory.group_count})</h2>
+    <ul>${directory.groups.map(group=>`<li>${esc(group.name)} · ${t('members')} ${group.member_count}</li>`).join('')}</ul>
+    <button type="button" class="btn" data-offset="${directoryOffset-50}" ${directoryOffset===0?'disabled':''}>${t('previous')}</button>
+    <button type="button" class="btn" data-offset="${directoryOffset+50}" ${directory.has_next?'':'disabled'}>${t('next')}</button>`;
+}
+$('directory').addEventListener('click',async event=>{
+  const button=event.target.closest('button');
+  if(!button||button.disabled)return;
+  if(button.dataset.offset!==undefined){
+    await loadDirectory(Number(button.dataset.offset));
+    return;
+  }
+  if(!confirm(t('confirm_repair')))return;
+  const user=directory.users[Number(button.dataset.repair)];
+  button.disabled=true;
+  try{
+    const result=await api('/friends/repair',{method:'POST',body:JSON.stringify(user?{user_id:user.id}:{})});
+    alert(t('repair_count')+' '+result.repaired);
+  }catch{alert(t('operation_failed'))}
+  finally{button.disabled=false}
+});
+let federationServers;
+async function loadFederation(){
+  try{
+    federationServers=await api('/federation/servers');
+    renderFederation();
+  }catch{alert(t('operation_failed'))}
+}
+function renderFederation(){
+  if(!federationServers)return;
+  $('federation').innerHTML=`
+    <h2>${t('federation_servers')}</h2>
+    <form id="federation-form">
+      <label>${t('server_address')} <input name="domain" required maxlength="253" placeholder="example.com"></label>
+      <button class="btn">${t('enable')}</button>
+    </form>
+    <ul>${Object.entries(federationServers).map(([domain,enabled],index)=>`
+      <li>${esc(domain)} <button type="button" class="btn" data-server="${index}">${t(enabled?'disable':'enable')}</button></li>`
+    ).join('')}</ul>`;
+}
+async function setFederationServer(domain,enabled){
+  try{
+    await api('/federation/servers',{method:'POST',body:JSON.stringify({domain,enabled})});
+    await loadFederation();
+  }catch{alert(t('operation_failed'))}
+}
+$('federation').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(event.target.id==='federation-form')setFederationServer(new FormData(event.target).get('domain'),true);
+});
+$('federation').addEventListener('click',event=>{
+  const button=event.target.closest('[data-server]');
+  if(!button)return;
+  const [domain,enabled]=Object.entries(federationServers)[Number(button.dataset.server)];
+  setFederationServer(domain,!enabled);
+});
 function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
 function setFilter(f){curFilter=f;loadData()}
 async function actReview(id){try{await api(`/reports/${id}/review`,{method:'POST'});loadData()}catch(e){alert(e.error||'Error')}}

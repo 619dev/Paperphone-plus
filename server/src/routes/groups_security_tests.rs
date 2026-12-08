@@ -60,7 +60,7 @@ async fn signed_group_revocation_and_catch_up() {
     config.jwt_secret="isolated-group-test".into();
     config.bark_allowed_hosts=vec!["api.day.app".into()];
     config.redis_port=1; // Fail immediately; no external Redis service is needed.
-    let state = Arc::new(AppState { db:db.clone(),redis:crate::db::redis::create_redis_pool(&config),config,ws_clients:Default::default() });
+    let state = Arc::new(AppState { federation:Default::default(), db:db.clone(),redis:crate::db::redis::create_redis_pool(&config),config,ws_clients:Default::default() });
     let app = Router::new().nest("/groups",router()).nest("/messages",crate::routes::messages::router()).nest("/push",crate::routes::push::router()).route("/ws",route_get(crate::ws::server::ws_handler)).with_state(state.clone());
     assert_eq!(request(&app,"POST","/push/bark","a",json!({"endpoint":"https://not-allowed.example/key"})).await.0,StatusCode::BAD_REQUEST);
     assert_eq!(request(&app,"POST","/push/bark","a",json!({"endpoint":"https://api.day.app/private-test-key"})).await.0,StatusCode::OK);

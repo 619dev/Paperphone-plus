@@ -105,23 +105,13 @@ pub async fn run_schema(pool: &sqlx::MySqlPool) {
         .fetch_optional(pool).await.expect("Unable to verify account inactivity migration");
     assert!(pending.is_none(), "Existing account login timestamps were not backfilled");
 
+    sqlx::query("SELECT federate FROM timeline_posts LIMIT 0")
+        .execute(pool).await.expect("Timeline federation schema migration incomplete");
+    sqlx::query("SELECT domain, enabled FROM federation_timeline_servers LIMIT 0")
+        .execute(pool).await.expect("Federation server directory migration incomplete");
+
     sqlx::query("SELECT password_reset_version FROM users LIMIT 0")
         .execute(pool).await.expect("Password recovery user migration incomplete");
     sqlx::query("SELECT reset_window_started_at, reset_attempts, last_reset_totp_step FROM user_totp LIMIT 0")
         .execute(pool).await.expect("Password recovery 2FA migration incomplete");
-
-    let repair_sql = match std::env::var_os("FRIENDSHIP_REPAIR_SQL_PATH") {
-        Some(path) => tokio::fs::read_to_string(path)
-            .await
-            .expect("Unable to read FRIENDSHIP_REPAIR_SQL_PATH"),
-        None => include_str!("repair_friendships.sql").to_owned(),
-    };
-    let repaired = sqlx::query(&repair_sql)
-        .execute(pool)
-        .await
-        .expect("Unable to repair reciprocal friendships");
-    if repaired.rows_affected() > 0 {
-        tracing::info!("Repaired missing or inconsistent reciprocal friendships");
-    }
-
 }

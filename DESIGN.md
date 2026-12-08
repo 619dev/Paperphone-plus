@@ -267,3 +267,9 @@ Place Forgot password? on the sign-in form. Keep the current server selection an
 ## 2.6.8 interface icons
 
 Use Lucide React icons for interface controls, category tabs, and status indicators. Show a green check mark for verified identities and valid group message signatures. Keep selectable emoji and recent emoji in the chat composer, alongside the existing sticker panel.
+
+## 2.7.0 federated timelines and administration
+
+Keep the existing timeline grid and post detail view. Give each subscribed server its own domain-labelled tab and pagination. The local server retrieves posts directly from administrator-enabled sources. Render named authors as `username@domain` and keep author identity out of anonymous exports. A server can enable public publishing, with each author choosing visibility separately for each new post.
+
+Extend the administration dashboard with local user and group directories, source controls, and friendship repair for either all users or one selected account. Repair adds missing reciprocal records while preserving pending and blocked relationships. The eight client and dashboard locales cover the new controls. Private social features and calls continue to operate within one instance.

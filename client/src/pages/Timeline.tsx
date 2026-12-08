@@ -42,6 +42,17 @@ export default function Timeline() {
   const navigate = useNavigate()
   const user = useStore(s => s.user)
   const [posts, setPosts] = useState<any[]>(() => readOfflineData('timeline', []))
+  const [sources, setSources] = useState<string[] | null>(null)
+  const [canFederate, setCanFederate] = useState(false)
+  const [tabs, setTabs] = useState<string[]>(() => readOfflineData('timeline-tabs', []))
+  const [server, setServer] = useState('')
+  const [remotePosts, setRemotePosts] = useState<any[]>([])
+  const [remoteLoading, setRemoteLoading] = useState(false)
+  const [hasMoreRemote, setHasMoreRemote] = useState(false)
+  const [remoteError, setRemoteError] = useState(false)
+  const [showAddServer, setShowAddServer] = useState(false)
+  const [serverInput, setServerInput] = useState('')
+  const requestSequence = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const scrollPosition = useRef(0)
   const [loading, setLoading] = useState(true)
@@ -61,12 +72,72 @@ export default function Timeline() {
     setLoading(false)
   }
 
-  useEffect(() => { loadPosts() }, [])
+  useEffect(() => {
+    loadPosts()
+    get('/api/federation/sources').then(data => {
+      setSources(data.servers)
+      setCanFederate(data.publish_timeline)
+    }).catch(() => {})
+  }, [])
+
+  const loadRemote = async (host: string, before?: number) => {
+    const sequence = ++requestSequence.current
+    setRemoteLoading(true)
+    setRemoteError(false)
+    try {
+      const cursor = before === undefined ? '' : '&before=' + before
+      const page = await get('/api/federation/timeline?server=' + encodeURIComponent(host) + cursor)
+      if (sequence !== requestSequence.current) return
+      setRemotePosts(current => before === undefined ? page : [...current, ...page])
+      setHasMoreRemote(page.length === 20)
+    } catch {
+      if (sequence === requestSequence.current) setRemoteError(true)
+    } finally {
+      if (sequence === requestSequence.current) setRemoteLoading(false)
+    }
+  }
+
+  const selectServer = (host: string) => {
+    ++requestSequence.current
+    setServer(host)
+    setRemotePosts([])
+    setHasMoreRemote(false)
+    setRemoteLoading(false)
+    setRemoteError(false)
+    if (listRef.current) listRef.current.scrollTop = 0
+    if (host) void loadRemote(host)
+  }
+
+  const addServer = () => {
+    const host = serverInput.trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/$/, '')
+    if (!sources?.includes(host)) {
+      setRemoteError(true)
+      return
+    }
+    const next = tabs.includes(host) ? tabs : [...tabs, host]
+    setTabs(next)
+    writeOfflineData('timeline-tabs', next)
+    setShowAddServer(false)
+    setServerInput('')
+    selectServer(host)
+  }
+
+  const removeServer = (host: string) => {
+    const next = tabs.filter(tab => tab !== host)
+    setTabs(next)
+    writeOfflineData('timeline-tabs', next)
+    if (server === host) selectServer('')
+  }
+
+  const displayedPosts = server ? remotePosts : posts
+  const displayedLoading = server ? remoteLoading : loading
+  const remoteDetail = server ? remotePosts.find(item => item.id === selectedPost) : undefined
 
   return (
     <>
-      {showComposer && <PostComposer t={t} onBack={() => setShowComposer(false)} onPublished={() => { setShowComposer(false); loadPosts() }} />}
-      {selectedPost && <PostDetail t={t} postId={selectedPost} user={user} onBack={() => { setSelectedPost(null); loadPosts() }} />}
+      {showComposer && <PostComposer t={t} canFederate={canFederate} onBack={() => setShowComposer(false)} onPublished={() => { setShowComposer(false); loadPosts() }} />}
+      {selectedPost && <PostDetail t={t} postId={selectedPost} user={user} remotePost={remoteDetail}
+        onBack={() => { setSelectedPost(null); if (!server) void loadPosts() }} />}
     <div className="page" id="timeline-page" style={{ display: showComposer || selectedPost ? 'none' : undefined }}>
       <div className="page-header">
         <button className="back-btn" onClick={() => navigate(-1)}><ChevronLeft size={20} /></button>
@@ -75,10 +146,31 @@ export default function Timeline() {
           <Pencil size={14} /> {t('timeline.post')}
         </button>
       </div>
+      {(sources !== null || tabs.length > 0) && (
+        <div style={{ padding: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-sm" aria-pressed={!server} onClick={() => selectServer('')}>{t('timeline.local_timeline')}</button>
+          {tabs.map(host => (
+            <span key={host}>
+              <button type="button" className="btn btn-sm" aria-pressed={server === host} onClick={() => selectServer(host)}>{host}</button>
+              <button type="button" className="btn btn-sm" aria-label={t('common.delete') + ' ' + host} onClick={() => removeServer(host)}><X size={14} /></button>
+            </span>
+          ))}
+          <button type="button" className="btn btn-sm" onClick={() => setShowAddServer(!showAddServer)}>{t('timeline.add_federated')}</button>
+          {showAddServer && (
+            <form onSubmit={event => { event.preventDefault(); addServer() }}>
+              <input className="input" placeholder="example.com" aria-label={t('timeline.server_address')} list="timeline-sources"
+                value={serverInput} onChange={event => setServerInput(event.target.value)} required />
+              <datalist id="timeline-sources">{sources?.map(host => <option value={host} key={host} />)}</datalist>
+              <button className="btn btn-sm">{t('timeline.add_federated')}</button>
+            </form>
+          )}
+        </div>
+      )}
       <div ref={listRef} onScroll={e => { if (!selectedPost && !showComposer) scrollPosition.current = e.currentTarget.scrollTop }} className="page-body" style={{ padding: '4px 4px 80px' }}>
-        {loading && <div className="loading-spinner" />}
+        {displayedLoading && <div className="loading-spinner" />}
+        {remoteError && <div role="alert">{t('timeline.federation_unavailable')}</div>}
 
-        {!loading && posts.length === 0 && (
+        {!displayedLoading && !remoteError && displayedPosts.length === 0 && (
           <div className="empty-state">
             <div className="icon"><FileText size={40} strokeWidth={1.5} /></div>
             <div>{t('timeline.empty')}</div>
@@ -87,7 +179,7 @@ export default function Timeline() {
 
         {/* Masonry / Waterfall two-column grid */}
         <div style={{ columnCount: 2, columnGap: 4 }}>
-          {posts.filter(p => !blockedUsers.includes(p.user_id)).map(p => {
+          {displayedPosts.filter(p => server || !blockedUsers.includes(p.user_id)).map(p => {
             const cover = p.media?.[0]
             const isVideo = cover?.media_type === 'video'
             return (
@@ -160,7 +252,7 @@ export default function Timeline() {
                       <div className="avatar" style={{ width: 16, height: 16, fontSize: 9 }}>
                         {p.is_anonymous ? <VenetianMask size={18} /> : (p.user?.avatar ? <CachedImage src={p.user.avatar} alt="" /> : p.user?.nickname?.[0])}
                       </div>
-                      <span>{p.is_anonymous ? t('timeline.anonymous') : p.user?.nickname}</span>
+                      <span style={{ overflowWrap: 'anywhere' }}>{p.is_anonymous ? t('timeline.anonymous') : server ? p.username : p.user?.nickname}</span>
                     </div>
                     <span><Heart size={14} fill="currentColor" /> {p.like_count || 0}</span>
                   </div>
@@ -169,6 +261,10 @@ export default function Timeline() {
             )
           })}
         </div>
+        {server && hasMoreRemote && (
+          <button className="btn btn-sm" type="button" disabled={remoteLoading}
+            onClick={() => loadRemote(server, remotePosts[remotePosts.length - 1].id)}>{t('timeline.load_more')}</button>
+        )}
       </div>
     </div>
     </>
@@ -178,10 +274,12 @@ export default function Timeline() {
 /* ═══════════════════════════════════════════════════════════════════════════
    Post Detail — full-screen view with comments
    ═══════════════════════════════════════════════════════════════════════════ */
-function PostDetail({ t, postId, user, onBack }: {
+function PostDetail({ t, postId, user, onBack, remotePost }: {
+  remotePost?: any
   t: (k: string) => string, postId: number, user: any, onBack: () => void
 }) {
-  const [p, setPost] = useState<any>(null)
+  const [localPost, setPost] = useState<any>(null)
+  const p = remotePost ?? localPost
   const [commentText, setCommentText] = useState('')
   const [isAnon, setIsAnon] = useState(false)
   const [imgIdx, setImgIdx] = useState(0)
@@ -215,7 +313,7 @@ function PostDetail({ t, postId, user, onBack }: {
       writeOfflineData(cacheKey, data)
     } catch {}
   }
-  useEffect(() => { loadPost() }, [postId])
+  useEffect(() => { if (!remotePost) void loadPost() }, [postId, remotePost])
 
   const toggleLike = async () => {
     if (!p) return
@@ -243,7 +341,7 @@ function PostDetail({ t, postId, user, onBack }: {
   if (!p) return <div className="page"><div className="loading-spinner" /></div>
 
   const liked = p.likes?.some((l: any) => l.id === user?.id)
-  const isOwner = p.user_id === user?.id
+  const isOwner = !remotePost && p.user_id === user?.id
   const images = p.media?.filter((m: any) => m.media_type === 'image') || []
   const video = p.media?.find((m: any) => m.media_type === 'video')
 
@@ -255,7 +353,7 @@ function PostDetail({ t, postId, user, onBack }: {
         {isOwner && (
           <button className="icon-btn" onClick={deletePost} style={{ marginLeft: 'auto', color: 'var(--danger)' }}><Trash2 size={18} /></button>
         )}
-        {!isOwner && (
+        {!remotePost && !isOwner && (
           <button className="icon-btn" onClick={() => setShowReport(!showReport)} style={{ marginLeft: isOwner ? 0 : 'auto', color: 'var(--text-muted)' }} title={t('report.report_post')}><Flag size={18} /></button>
         )}
       </div>
@@ -335,8 +433,8 @@ function PostDetail({ t, postId, user, onBack }: {
               {p.is_anonymous ? <VenetianMask size={18} /> : (p.user?.avatar ? <CachedImage src={p.user.avatar} alt="" /> : p.user?.nickname?.[0]?.toUpperCase())}
             </div>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>
-                {p.is_anonymous ? t('timeline.anonymous') : p.user?.nickname}
+              <div style={{ fontWeight: 600, fontSize: 14, overflowWrap: 'anywhere' }}>
+                {p.is_anonymous ? t('timeline.anonymous') : remotePost ? p.username : p.user?.nickname}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                 {new Date(p.created_at).toLocaleString()}
@@ -349,7 +447,7 @@ function PostDetail({ t, postId, user, onBack }: {
           </div>
 
           {/* Actions */}
-          <div style={{ display: 'flex', gap: 16, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          {remotePost ? <span><Heart size={16} /> {p.like_count}</span> : <div style={{ display: 'flex', gap: 16, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
             <button
               className={`btn btn-sm ${liked ? 'btn-primary' : 'btn-secondary'}`}
               onClick={toggleLike}
@@ -362,7 +460,7 @@ function PostDetail({ t, postId, user, onBack }: {
             }}>
               <MessageCircle size={16} /> {p.comments?.length || 0} {t('timeline.comments')}
             </span>
-          </div>
+          </div>}
         </div>
 
         {/* Liked avatars */}
@@ -386,7 +484,7 @@ function PostDetail({ t, postId, user, onBack }: {
         )}
 
         {/* Comments */}
-        <div style={{ padding: '0 16px' }}>
+        {!remotePost && <div style={{ padding: '0 16px' }}>
           <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
             <MessageCircle size={16} /> {t('timeline.comments')} ({p.comments?.length || 0})
           </div>
@@ -409,7 +507,7 @@ function PostDetail({ t, postId, user, onBack }: {
               </div>
             </div>
           ))}
-        </div>
+        </div>}
         {showReport && (
           <div style={{ margin: '0 16px 12px', padding: 14, borderRadius: 12, background: 'var(--bg-card)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>{t('report.reason')}</div>
@@ -429,7 +527,7 @@ function PostDetail({ t, postId, user, onBack }: {
       </div>
 
       {/* Comment input bar */}
-      <div style={{
+      {!remotePost && <div style={{
         position: 'fixed', bottom: 0, left: 0, right: 0,
         display: 'flex', gap: 8, padding: '10px 12px',
         background: 'var(--bg-primary)', borderTop: '1px solid var(--border)',
@@ -455,7 +553,7 @@ function PostDetail({ t, postId, user, onBack }: {
         <button className="btn btn-sm btn-primary" onClick={submitComment}>
           {t('common.send')}
         </button>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -463,7 +561,8 @@ function PostDetail({ t, postId, user, onBack }: {
 /* ═══════════════════════════════════════════════════════════════════════════
    Post Composer — create new post
    ═══════════════════════════════════════════════════════════════════════════ */
-function PostComposer({ t, onBack, onPublished }: {
+function PostComposer({ t, onBack, onPublished, canFederate }: {
+  canFederate: boolean
   t: (k: string) => string
   onBack: () => void
   onPublished: () => void
@@ -475,6 +574,7 @@ function PostComposer({ t, onBack, onPublished }: {
   const [videoDuration, setVideoDuration] = useState(0)
   const [mediaMode, setMediaMode] = useState<'none' | 'images' | 'video'>('none')
   const [isAnon, setIsAnon] = useState(false)
+  const [federate, setFederate] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [upload, setUpload] = useState<{ name: string; progress: number } | null>(null)
@@ -569,6 +669,7 @@ function PostComposer({ t, onBack, onPublished }: {
       await post('/api/timeline', {
         text_content: text.trim(),
         is_anonymous: isAnon,
+        federate: canFederate && federate,
         media: media.length > 0 ? media : undefined,
       })
       onPublished()
@@ -614,6 +715,10 @@ function PostComposer({ t, onBack, onPublished }: {
           </div>
         </div>
 
+        {canFederate && <label>
+          <input type="checkbox" checked={federate} onChange={event => setFederate(event.target.checked)} />
+          {t('timeline.federate_post')}
+        </label>}
         {/* Text input */}
         <textarea
           className="input"

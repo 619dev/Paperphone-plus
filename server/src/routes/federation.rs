@@ -1,0 +1,576 @@
+use std::{
+    collections::BTreeMap,
+    net::{IpAddr, Ipv4Addr},
+    sync::Arc,
+    time::Duration,
+};
+
+use axum::{
+    extract::{Query, State},
+    http::{header, StatusCode},
+    Json,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::{auth::middleware::AuthUser, AppState};
+
+type ApiResult<T> = Result<Json<T>, StatusCode>;
+
+#[derive(Default, Deserialize)]
+pub struct FederationConfig {
+    pub domain: Option<String>,
+    #[serde(default)]
+    pub publish_timeline: bool,
+    #[serde(default)]
+    pub timeline_servers: Vec<String>,
+}
+
+impl FederationConfig {
+    pub fn load() -> Self {
+        let Some(path) = std::env::var_os("FEDERATION_CONFIG_PATH").filter(|p| !p.is_empty())
+        else {
+            return Self::default();
+        };
+        let config: Self =
+            serde_json::from_slice(&std::fs::read(path).expect("Read federation config"))
+                .expect("Parse federation config");
+        assert!(
+            config.domain.as_deref().is_none_or(valid_domain),
+            "Invalid federation domain"
+        );
+        assert!(
+            !config.publish_timeline || config.domain.is_some(),
+            "Timeline federation requires a domain"
+        );
+        assert!(
+            config
+                .timeline_servers
+                .iter()
+                .all(|host| valid_domain(host)),
+            "Invalid timeline server"
+        );
+        config
+    }
+}
+
+pub fn valid_domain(domain: &str) -> bool {
+    domain.len() <= 253
+        && domain.contains('.')
+        && domain.parse::<IpAddr>().is_err()
+        && domain
+            .rsplit('.')
+            .next()
+            .is_some_and(|label| label.bytes().any(|byte| byte.is_ascii_lowercase()))
+        && domain.split('.').all(|part| {
+            !part.is_empty()
+                && part.len() <= 63
+                && !part.starts_with('-')
+                && !part.ends_with('-')
+                && part
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        })
+}
+
+#[derive(Deserialize)]
+pub struct WebFinger {
+    resource: String,
+}
+
+pub async fn webfinger(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<WebFinger>,
+) -> Result<([(header::HeaderName, &'static str); 1], Json<Value>), StatusCode> {
+    let domain = state
+        .federation
+        .domain
+        .as_deref()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let account = query
+        .resource
+        .strip_prefix("acct:")
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    let (username, host) = account.rsplit_once('@').ok_or(StatusCode::BAD_REQUEST)?;
+    if host != domain || username.is_empty() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT id, username FROM users WHERE username = ?")
+            .bind(username)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(database_error)?;
+    let (id, username) = row.ok_or(StatusCode::NOT_FOUND)?;
+    Ok((
+        [(header::CONTENT_TYPE, "application/jrd+json")],
+        Json(json!({
+            "subject": format!("acct:{username}@{domain}"),
+            "properties": { "https://paperphoneplus.org/ns/user-id": id }
+        })),
+    ))
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct TimelinePost {
+    id: u64,
+    text_content: String,
+    is_anonymous: bool,
+    created_at: i64,
+    username: Option<String>,
+    media: Vec<TimelineMedia>,
+    like_count: i64,
+}
+
+#[derive(Deserialize, Serialize)]
+struct TimelineMedia {
+    url: String,
+    media_type: String,
+    thumbnail: Option<String>,
+    duration: u16,
+}
+
+#[derive(Deserialize)]
+pub struct Cursor {
+    before: Option<u64>,
+}
+
+pub async fn export_timeline(
+    State(state): State<Arc<AppState>>,
+    Query(cursor): Query<Cursor>,
+) -> ApiResult<Vec<TimelinePost>> {
+    if !state.federation.publish_timeline {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let posts: Vec<(u64, String, i8, chrono::NaiveDateTime, String, i64)> = sqlx::query_as(
+        "SELECT p.id, p.text_content, p.is_anonymous, p.created_at, u.username,
+         (SELECT COUNT(*) FROM timeline_likes WHERE post_id = p.id)
+         FROM timeline_posts p JOIN users u ON u.id = p.user_id
+         WHERE p.federate = 1 AND p.id < ? ORDER BY p.id DESC LIMIT 20",
+    )
+    .bind(cursor.before.unwrap_or(u64::MAX))
+    .fetch_all(&state.db)
+    .await
+    .map_err(database_error)?;
+    let mut page = Vec::with_capacity(posts.len());
+    for (id, text_content, anonymous, created, username, like_count) in posts {
+        let media: Vec<(String, String, Option<String>, u16)> = sqlx::query_as(
+            "SELECT url, media_type, thumbnail, duration FROM timeline_media WHERE post_id = ? ORDER BY sort_order LIMIT 50"
+        ).bind(id).fetch_all(&state.db).await.map_err(database_error)?;
+        page.push(TimelinePost {
+            id,
+            text_content,
+            is_anonymous: anonymous == 1,
+            created_at: created.and_utc().timestamp_millis(),
+            username: (anonymous != 1).then_some(username),
+            like_count,
+            media: media
+                .into_iter()
+                .filter_map(|(url, media_type, thumbnail, duration)| {
+                    Some(TimelineMedia {
+                        url: export_upload(&url)?,
+                        media_type,
+                        thumbnail: thumbnail.as_deref().and_then(export_upload),
+                        duration,
+                    })
+                })
+                .collect(),
+        });
+    }
+    Ok(Json(page))
+}
+
+pub async fn timeline_servers(state: &AppState) -> Result<BTreeMap<String, bool>, sqlx::Error> {
+    let mut servers: BTreeMap<String, bool> = state
+        .federation
+        .timeline_servers
+        .iter()
+        .map(|host| (host.clone(), true))
+        .collect();
+    let overrides: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT CONVERT(domain USING utf8mb4), enabled FROM federation_timeline_servers",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    servers.extend(overrides);
+    Ok(servers)
+}
+
+pub async fn sources(State(state): State<Arc<AppState>>, _user: AuthUser) -> ApiResult<Value> {
+    let hosts = timeline_servers(&state)
+        .await
+        .map_err(database_error)?
+        .into_iter()
+        .filter_map(|(host, enabled)| enabled.then_some(host))
+        .collect::<Vec<_>>();
+    Ok(Json(
+        json!({"servers": hosts, "publish_timeline": state.federation.publish_timeline}),
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct RemoteCursor {
+    server: String,
+    before: Option<u64>,
+}
+
+pub async fn remote_timeline(
+    State(state): State<Arc<AppState>>,
+    _user: AuthUser,
+    Query(cursor): Query<RemoteCursor>,
+) -> ApiResult<Vec<TimelinePost>> {
+    let host = cursor.server;
+    if !valid_domain(&host)
+        || timeline_servers(&state)
+            .await
+            .map_err(database_error)?
+            .get(&host)
+            != Some(&true)
+    {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    // Pin the connection to a validated public IPv4 address and keep HTTPS
+    // certificate verification tied to the configured DNS name.
+    let target = tokio::time::timeout(
+        Duration::from_secs(4),
+        tokio::net::lookup_host((host.as_str(), 443)),
+    )
+    .await
+    .map_err(|_| StatusCode::BAD_GATEWAY)?
+    .map_err(|_| StatusCode::BAD_GATEWAY)?
+    .find(|addr| matches!(addr.ip(), IpAddr::V4(ip) if public_ipv4(ip)))
+    .ok_or(StatusCode::BAD_GATEWAY)?;
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(8))
+        .resolve(&host, target)
+        .build()
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mut request = client.get(format!("https://{host}/federation/v1/timeline"));
+    if let Some(before) = cursor.before {
+        request = request.query(&[("before", before)]);
+    }
+    let mut response = request
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mut payload = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+    {
+        if payload.len() + chunk.len() > 1_048_576 {
+            return Err(StatusCode::BAD_GATEWAY);
+        }
+        payload.extend(chunk);
+    }
+    let mut posts: Vec<TimelinePost> =
+        serde_json::from_slice(&payload).map_err(|_| StatusCode::BAD_GATEWAY)?;
+    posts.truncate(20);
+    for post in &mut posts {
+        post.username = post
+            .username
+            .take()
+            .filter(|_| !post.is_anonymous)
+            .map(|name| format!("{name}@{host}"));
+        post.media.truncate(50);
+        post.media.retain_mut(|media| {
+            media.thumbnail = media
+                .thumbnail
+                .take()
+                .and_then(|url| media_url(&host, &url));
+            let Some(url) = media_url(&host, &media.url) else {
+                return false;
+            };
+            media.url = url;
+            true
+        });
+    }
+    Ok(Json(posts))
+}
+
+fn media_url(host: &str, value: &str) -> Option<String> {
+    Some(format!("https://{host}{}", permanent_upload(value)?))
+}
+
+fn export_upload(value: &str) -> Option<String> {
+    if let Some(path) = permanent_upload(value) {
+        return Some(path.to_owned());
+    }
+    let url = reqwest::Url::parse(value).ok()?;
+    permanent_upload(url.path()).map(str::to_owned)
+}
+
+fn permanent_upload(value: &str) -> Option<&str> {
+    let file = value.strip_prefix("/api/files/permanent/")?;
+    let (id, extension) = file.rsplit_once('.')?;
+    (uuid::Uuid::parse_str(id).is_ok()
+        && !extension.is_empty()
+        && extension.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+    .then_some(value)
+}
+
+fn public_ipv4(ip: Ipv4Addr) -> bool {
+    match ip.octets() {
+        [0 | 10 | 127 | 224..=255, ..]
+        | [100, 64..=127, ..]
+        | [169, 254, ..]
+        | [172, 16..=31, ..]
+        | [192, 0 | 168, ..]
+        | [198, 18 | 19, ..]
+        | [198, 51, 100, _]
+        | [203, 0, 113, _] => false,
+        _ => true,
+    }
+}
+
+fn database_error(error: sqlx::Error) -> StatusCode {
+    tracing::error!(%error, "Federation database operation failed");
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn federation_limits_domains_and_media_paths() {
+        assert!(valid_domain("paper.example.org"));
+        for host in [
+            "127.0.0.1",
+            "localhost",
+            "example.org:8443",
+            "example.org/path",
+            "example.org.",
+        ] {
+            assert!(!valid_domain(host), "{host}");
+        }
+        for ip in ["127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.1.1"] {
+            assert!(!public_ipv4(ip.parse().unwrap()), "{ip}");
+        }
+        assert!(public_ipv4("1.1.1.1".parse().unwrap()));
+
+        let path = "/api/files/permanent/2aff24a0-408e-43d9-869e-3a6e74759170.png";
+        assert_eq!(
+            export_upload(&format!("https://paper.example.org{path}")).as_deref(),
+            Some(path)
+        );
+        assert_eq!(
+            media_url("paper.example.org", path),
+            Some(format!("https://paper.example.org{path}"))
+        );
+        assert!(media_url(
+            "paper.example.org",
+            &format!("https://elsewhere.example.org{path}")
+        )
+        .is_none());
+        assert!(media_url(
+            "paper.example.org",
+            "/api/files/permanent/../temporary/file.png"
+        )
+        .is_none());
+    }
+    #[tokio::test]
+    #[ignore = "requires PP_GROUP_TEST_MYSQL_SOCKET pointing to an isolated local MySQL instance"]
+    async fn timeline_visibility_and_admin_repair() {
+        let _ = tracing_subscriber::fmt().with_test_writer().try_init();
+        use axum::{
+            body::{to_bytes, Body},
+            http::Request,
+            routing::get,
+            Router,
+        };
+        use tower::ServiceExt;
+
+        async fn call(
+            app: &Router,
+            method: &str,
+            path: &str,
+            bearer: &str,
+            body: Value,
+        ) -> (StatusCode, Value) {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(method)
+                        .uri(path)
+                        .header("authorization", format!("Bearer {bearer}"))
+                        .header("content-type", "application/json")
+                        .body(Body::from(body.to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            let status = response.status();
+            let body = to_bytes(response.into_body(), 1_000_000).await.unwrap();
+            (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+        }
+
+        let socket = std::env::var("PP_GROUP_TEST_MYSQL_SOCKET").unwrap();
+        let options = sqlx::mysql::MySqlConnectOptions::new()
+            .socket(&socket)
+            .username("root")
+            .charset("utf8mb4");
+        let admin = sqlx::MySqlPool::connect_with(options.clone())
+            .await
+            .unwrap();
+        let database = format!("pp_fed_test_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE DATABASE `{database}`"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let db = sqlx::MySqlPool::connect_with(options.database(&database))
+            .await
+            .unwrap();
+        crate::db::mysql::run_schema(&db).await;
+        for user in ["a", "b", "c"] {
+            sqlx::query("INSERT INTO users (id, username, nickname, password, ik_pub, spk_pub, spk_sig, kem_pub)
+                        VALUES (?, ?, ?, '', '', '', '', '')")
+                .bind(user).bind(user).bind(user).execute(&db).await.unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO friends (user_id, friend_id, status) VALUES
+                        ('a','b','accepted'), ('a','c','accepted'), ('c','a','pending')",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        let mut config = crate::config::Config::from_env();
+        config.admin_password = "test-admin".into();
+        config.jwt_secret = "test-application".into();
+        let token = crate::auth::jwt::sign_token("a", "a", None, &config.jwt_secret);
+        let state = Arc::new(AppState {
+            redis: crate::db::redis::create_redis_pool(&config),
+            config,
+            db: db.clone(),
+            ws_clients: Default::default(),
+            federation: FederationConfig {
+                domain: Some("paper.example.org".into()),
+                publish_timeline: true,
+                timeline_servers: vec!["peer.example.org".into()],
+            },
+        });
+        let app = Router::new()
+            .nest("/api", crate::routes::api_router())
+            .nest("/admin", crate::routes::admin::router())
+            .route("/.well-known/webfinger", get(webfinger))
+            .route("/federation/v1/timeline", get(export_timeline))
+            .with_state(state);
+        for (text, anonymous, federate) in [
+            ("local", false, false),
+            ("public", false, true),
+            ("anonymous", true, true),
+        ] {
+            assert_eq!(
+                call(
+                    &app,
+                    "POST",
+                    "/api/timeline",
+                    &token,
+                    json!({
+                        "text_content": text, "is_anonymous": anonymous, "federate": federate
+                    })
+                )
+                .await
+                .0,
+                StatusCode::CREATED
+            );
+        }
+        let (status, public) = call(&app, "GET", "/federation/v1/timeline", "", Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(public.as_array().unwrap().len(), 2);
+        assert_eq!(public[0]["text_content"], "anonymous");
+        assert_eq!(public[0]["username"], Value::Null);
+        assert!(public[0].get("user_id").is_none());
+        assert_eq!(public[1]["username"], "a");
+        let (_, identity) = call(
+            &app,
+            "GET",
+            "/.well-known/webfinger?resource=acct%3Aa%40paper.example.org",
+            "",
+            Value::Null,
+        )
+        .await;
+        assert_eq!(identity["subject"], "acct:a@paper.example.org");
+
+        assert_eq!(
+            call(&app, "POST", "/admin/api/friends/repair", &token, json!({}))
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+        let (_, login) = call(
+            &app,
+            "POST",
+            "/admin/api/login",
+            "",
+            json!({"password": "test-admin"}),
+        )
+        .await;
+        let administrator = login["token"].as_str().unwrap();
+        let (status, directory) = call(
+            &app,
+            "GET",
+            "/admin/api/directory",
+            administrator,
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(directory["users"].as_array().unwrap().len(), 3);
+        let (_, repaired) = call(
+            &app,
+            "POST",
+            "/admin/api/friends/repair",
+            administrator,
+            json!({"user_id":"b"}),
+        )
+        .await;
+        assert_eq!(repaired["repaired"], 1);
+        let (_, repeated) = call(
+            &app,
+            "POST",
+            "/admin/api/friends/repair",
+            administrator,
+            json!({}),
+        )
+        .await;
+        assert_eq!(repeated["repaired"], 0);
+        let relationship: String =
+            sqlx::query_scalar("SELECT status FROM friends WHERE user_id='c' AND friend_id='a'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert_eq!(relationship, "pending");
+        assert_eq!(
+            call(
+                &app,
+                "POST",
+                "/admin/api/federation/servers",
+                administrator,
+                json!({
+                    "domain":"peer.example.org", "enabled":false
+                })
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+        let (status, sources) =
+            call(&app, "GET", "/api/federation/sources", &token, Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{sources}");
+        assert_eq!(sources["servers"], json!([]));
+
+        db.close().await;
+        sqlx::query(&format!("DROP DATABASE `{database}`"))
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
+}

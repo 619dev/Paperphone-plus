@@ -5,7 +5,11 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.6.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.0-orange)](client/package.json)
+
+**2.7.0** ajoute les fils fédérés en lecture seule. Sélectionnez **Ajouter un autre fil fédéré** et saisissez l’adresse d’un serveur activé par l’administration. Les auteurs identifiés s’affichent sous la forme `user1@example.com` et les publications anonymes conservent leur anonymat. Si le serveur autorise la publication fédérée, chaque auteur choisit quelles nouvelles publications rendre publiques. Les relations entre amis, les conversations privées, les groupes, les Moments et les appels restent propres à chaque serveur.
+
+Le tableau de bord affiche les comptes locaux et leurs dates d’inscription, le nombre total de groupes, leurs noms et leurs effectifs, ainsi que les sources fédérées. La réparation des relations entre amis peut être lancée pour tous les comptes ou pour un compte précis. Configurez le domaine HTTPS, la publication et les sources dans `deploy/federation.json`, puis mettez à jour les routes Nginx. [Guide de déploiement en anglais](DEPLOY_EN.md#270-federated-timelines)
 
 **2.6.8** L’interface commune utilise les icônes Lucide pour la vérification mutuelle de l’identité, le statut des messages de groupe, les appels, la lecture des codes QR et les paramètres. La saisie des messages conserve les émojis, les émojis récents et les stickers.
 

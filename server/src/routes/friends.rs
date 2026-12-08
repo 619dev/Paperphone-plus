@@ -11,7 +11,7 @@ fn database_error(error: sqlx::Error) -> ApiError {
     (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": error.to_string() })))
 }
 
-async fn lock_friendship(
+pub(super) async fn lock_friendship(
     db: &sqlx::MySqlPool,
     user_id: &str,
     friend_id: &str,
@@ -26,7 +26,7 @@ async fn lock_friendship(
     Ok((tx, users.len() == 2))
 }
 
-fn notify_friendship_changed(state: &AppState, user_id: &str, friend_id: &str) {
+pub(super) fn notify_friendship_changed(state: &AppState, user_id: &str, friend_id: &str) {
     let event = serde_json::json!({ "type": "friendship_changed" });
     state.ws_clients.send_to_user(user_id, event.clone());
     state.ws_clients.send_to_user(friend_id, event);
@@ -117,38 +117,27 @@ async fn send_request(
         return Err((axum::http::StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "Friend not found" }))));
     }
 
-    let relationships: Vec<(String, String, i32)> = sqlx::query_as(
-        "SELECT user_id, status, auto_delete FROM friends
+    let relationships: Vec<(String, String)> = sqlx::query_as(
+        "SELECT user_id, status FROM friends
          WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)"
     )
     .bind(&auth.0.id).bind(&body.friend_id)
     .bind(&body.friend_id).bind(&auth.0.id)
     .fetch_all(&mut *tx).await.map_err(database_error)?;
 
-    if let Some((owner, _, auto_delete)) = relationships.iter().find(|(_, status, _)| status == "accepted") {
-        if relationships.iter().filter(|(_, status, _)| status == "accepted").count() == 1 {
-            let peer = if owner == &auth.0.id { &body.friend_id } else { &auth.0.id };
-            sqlx::query(
-                "INSERT INTO friends (user_id, friend_id, status, auto_delete) VALUES (?, ?, 'accepted', ?)
-                 ON DUPLICATE KEY UPDATE auto_delete = VALUES(auto_delete), status = 'accepted'"
-            )
-            .bind(peer).bind(owner).bind(auto_delete)
-            .execute(&mut *tx).await.map_err(database_error)?;
-            tx.commit().await.map_err(database_error)?;
-            notify_friendship_changed(&state, &auth.0.id, &body.friend_id);
-        }
+    if relationships.iter().filter(|(_, status)| status == "accepted").count() == 2 {
         return Ok(Json(serde_json::json!({ "ok": true, "already_friends": true })));
     }
-    if relationships.iter().any(|(user_id, status, _)| user_id != &auth.0.id && status == "pending") {
+    if relationships.iter().any(|(user_id, status)| user_id != &auth.0.id && status == "pending") {
         return Err((axum::http::StatusCode::CONFLICT, Json(serde_json::json!({ "error": "This user has already sent you a friend request" }))));
     }
-    if relationships.iter().any(|(_, status, _)| status == "blocked") {
+    if relationships.iter().any(|(_, status)| status == "blocked") {
         return Err((axum::http::StatusCode::CONFLICT, Json(serde_json::json!({ "error": "Unable to send friend request" }))));
     }
 
     sqlx::query(
         "INSERT INTO friends (user_id, friend_id, status, message) VALUES (?, ?, 'pending', ?)
-         ON DUPLICATE KEY UPDATE message = VALUES(message)"
+         ON DUPLICATE KEY UPDATE status = 'pending', message = VALUES(message)"
     )
     .bind(&auth.0.id).bind(&body.friend_id).bind(&body.message)
     .execute(&mut *tx).await.map_err(database_error)?;

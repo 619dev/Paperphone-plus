@@ -4,6 +4,14 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## 2.7.0 (Unreleased / 未发布)
+
+- Added read-only federated timeline tabs, per-post public sharing, and an administrator-managed source list.
+- Moved friendship repair from startup to the admin dashboard and added local user and group directories.
+
+- 新增只读跨服时间线、按帖公开设置和管理后台的来源清单。
+- 把好友修复从启动流程移入管理后台，并增加本服用户和群聊清单。
+
 ## 2.6.8 — 2026-11-25
 
 - Standardized shared frontend controls and status indicators on Lucide, including the green check mark for mutual identity verification.

@@ -179,6 +179,12 @@ export const en: Record<string, string> = {
   'moments.upload_failed': 'Upload failed',
   'moments.publish_failed': 'Publish failed',
 
+  'timeline.add_federated': "Add another federated timeline",
+  'timeline.local_timeline': "Local timeline",
+  'timeline.server_address': "Server address",
+  'timeline.federation_unavailable': "Timeline unavailable or server not enabled.",
+  'timeline.federate_post': "Publish to federated timelines",
+  'timeline.load_more': "Load more",
   'timeline.title': 'Timeline',
   'timeline.post': 'Post',
   'timeline.anonymous': 'Anonymous',

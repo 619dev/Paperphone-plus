@@ -165,3 +165,10 @@ Check that an account with enabled two-factor authentication can reset its passw
 - Open Profile and confirm the footer reads `PaperPhonePlus v2.6.8`. Complete mutual verification and confirm the green Lucide check appears on the contact profile. Open a signed group message and confirm its signature indicator.
 - Open the chat emoji panel. Confirm the toolbar and category tabs use Lucide icons. Select and send an emoji, confirm it appears in Recent, then open the sticker tab and send a sticker.
 - Check that the call speed control, QR scanner, language picker, and proxy controls display Lucide icons.
+
+## 2.7.0 federated timeline and admin acceptance
+
+- Deploy two test instances with public HTTPS. Enable publishing on the source and enable its domain in the reader’s admin dashboard. Verify both the default file list and a dashboard override that disables a file-configured source.
+- Publish local, public named, and public anonymous posts on the source. In the reader, use **Add another federated timeline** with the source address. Check that the named post shows `username@domain`, the anonymous post shows no author, and the local post is absent. Open post details and verify media and read-only controls. Load another page, delete a public post at the source, and reopen the tab to verify the updated feed.
+- In the admin dashboard, check registration dates, group totals, group names and member counts. With an isolated database, seed an accepted friendship with a missing reciprocal row and confirm it survives a restart in that state. Try both the single-user and all-user repair controls, including repeated runs. Verify pending and blocked relationships are preserved and ordinary user credentials cannot perform repair.
+- Switch the client and admin dashboard through Chinese, English, German, Spanish, French, Japanese, Korean and Russian. Check the timeline controls, source controls, directory labels and repair messages.

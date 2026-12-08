@@ -16,6 +16,7 @@ use config::Config;
 use db::{mysql::create_pool, redis::create_redis_pool};
 
 pub struct AppState {
+    pub federation: routes::federation::FederationConfig,
     pub db: sqlx::MySqlPool,
     pub redis: deadpool_redis::Pool,
     pub config: Config,
@@ -34,6 +35,7 @@ async fn main() {
 
     let config = Config::from_env();
     let port = config.port;
+    let federation = routes::federation::FederationConfig::load();
 
     // Connect to MySQL
     let db_pool = create_pool(&config).await;
@@ -48,6 +50,7 @@ async fn main() {
     tracing::info!("✅ Redis pool created");
 
     let state = Arc::new(AppState {
+        federation,
         db: db_pool,
         redis: redis_pool,
         config,
@@ -92,6 +95,8 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(routes::home::page))
+        .route("/.well-known/webfinger", get(routes::federation::webfinger))
+        .route("/federation/v1/timeline", get(routes::federation::export_timeline))
         // Health check
         .route("/health", get(|| async {
             axum::Json(serde_json::json!({ "status": "ok", "time": chrono::Utc::now().timestamp_millis() }))

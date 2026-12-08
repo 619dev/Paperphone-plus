@@ -5,7 +5,11 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Versión-2.6.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Versión-2.7.0-orange)](client/package.json)
+
+**2.7.0** incorpora cronologías federadas de solo lectura. Selecciona **Añadir otra cronología federada** e introduce la dirección de un servidor habilitado por la administración. Los autores identificados se muestran como `user1@example.com` y las publicaciones anónimas conservan el anonimato. Si el servidor permite publicar en la federación, cada autor puede decidir qué publicaciones nuevas comparte. Las amistades, los chats directos, los grupos, los Momentos y las llamadas siguen siendo locales.
+
+El panel de administración muestra las cuentas locales y sus fechas de registro, el total de grupos, sus nombres y su número de miembros, y los servidores habilitados. La reparación de amistades se puede ejecutar para todas las cuentas o para una cuenta concreta. Configura el dominio HTTPS, la publicación y las fuentes en `deploy/federation.json` y actualiza las rutas de Nginx. [Guía de despliegue en inglés](DEPLOY_EN.md#270-federated-timelines)
 
 **2.6.8** La interfaz compartida usa iconos de Lucide para la verificación mutua de identidad, el estado de los mensajes de grupo, las llamadas, el escaneo de códigos QR y los ajustes. El chat conserva los emojis, los emojis recientes y los stickers.
 

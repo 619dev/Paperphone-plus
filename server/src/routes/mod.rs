@@ -2,6 +2,7 @@ use std::sync::Arc;
 use axum::Router;
 
 pub mod home;
+pub mod federation;
 pub mod auth;
 mod password_recovery;
 pub mod users;
@@ -35,6 +36,8 @@ pub fn api_router() -> Router<Arc<AppState>> {
         .nest("/files", files::router())
         .nest("/moments", moments::router())
         .nest("/timeline", timeline::router())
+        .route("/federation/sources", axum::routing::get(federation::sources))
+        .route("/federation/timeline", axum::routing::get(federation::remote_timeline))
         .nest("/calls", calls::router())
         .nest("/push", push::router())
         .nest("/stickers", stickers::router())

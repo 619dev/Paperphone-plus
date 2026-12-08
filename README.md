@@ -5,7 +5,11 @@
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.6.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.7.0-orange)](client/package.json)
+
+**2.7.0** 新增只读跨服时间线。点击「添加其他跨服时间线」，输入管理员已启用的服务器地址。实名作者显示为 `user1@example.com`，匿名帖保持匿名。服务器启用跨服发布后，只有发帖时主动公开的新帖才会进入跨服时间线。好友、私聊、群聊、朋友圈和通话仍在本服使用。
+
+管理后台增加本服用户注册时间、群聊总数、群名和成员数，以及跨服来源管理。好友修复改为管理员手动操作，可修复所有好友关系或指定用户。部署时在 `deploy/federation.json` 配置 HTTPS 域名、发帖开关及来源，并更新 Nginx 转发规则。[部署说明](DEPLOY_CN.md#270-跨服时间线)
 
 **2.6.8**：共享前端统一使用 Lucide 界面图标，包括私聊双方验证后的绿色对勾、群消息状态、通话、扫码和设置。聊天仍可发送 Emoji 和贴纸，并保留最近使用的 Emoji。
 

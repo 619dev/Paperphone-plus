@@ -15,6 +15,9 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/", get(admin_page))
         .route("/api/login", post(admin_login))
         .route("/api/stats", get(admin_stats))
+        .route("/api/directory", get(directory))
+        .route("/api/federation/servers", get(federation_servers).post(set_federation_server))
+        .route("/api/friends/repair", post(repair_friendships))
         .route("/api/reports", get(list_reports))
         .route("/api/reports/{id}/review", post(review_report))
         .route("/api/reports/{id}/dismiss", post(dismiss_report))
@@ -88,6 +91,117 @@ async fn admin_stats(
         "users": users.0, "reports_pending": reports_pending.0,
         "reports_total": reports_total.0, "blocks": blocks.0,
     })))
+}
+
+type AdminError = (axum::http::StatusCode, Json<serde_json::Value>);
+
+fn admin_database_error(error: sqlx::Error) -> AdminError {
+    tracing::error!(%error, "Admin database operation failed");
+    (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":"database_error"})))
+}
+
+async fn federation_servers(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, AdminError> {
+    require_admin!(headers, state);
+    let servers = super::federation::timeline_servers(&state).await.map_err(admin_database_error)?;
+    Ok(Json(serde_json::json!(servers)))
+}
+
+#[derive(Deserialize)]
+struct FederationServer {
+    domain: String,
+    enabled: bool,
+}
+
+async fn set_federation_server(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Json(server): Json<FederationServer>,
+) -> Result<Json<serde_json::Value>, AdminError> {
+    require_admin!(headers, state);
+    let input = server.domain.trim().to_ascii_lowercase();
+    let domain = input.strip_prefix("https://").unwrap_or(&input);
+    let domain = domain.strip_suffix('/').unwrap_or(domain);
+    if !super::federation::valid_domain(domain) || state.federation.domain.as_deref() == Some(domain) {
+        return Err((axum::http::StatusCode::BAD_REQUEST, Json(serde_json::json!({"error":"invalid_domain"}))));
+    }
+    sqlx::query("INSERT INTO federation_timeline_servers (domain, enabled) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE enabled = VALUES(enabled)")
+        .bind(domain).bind(server.enabled).execute(&state.db).await.map_err(admin_database_error)?;
+    Ok(Json(serde_json::json!({"ok": true})))
+}
+
+#[derive(Deserialize)]
+struct DirectoryPage {
+    offset: Option<u64>,
+}
+
+async fn directory(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Query(page): Query<DirectoryPage>,
+) -> Result<Json<serde_json::Value>, AdminError> {
+    require_admin!(headers, state);
+    let offset = page.offset.unwrap_or_default();
+    let users: Vec<(String, String, chrono::NaiveDateTime)> = sqlx::query_as(
+        "SELECT id, username, created_at FROM users ORDER BY created_at DESC, id LIMIT 50 OFFSET ?"
+    ).bind(offset).fetch_all(&state.db).await.map_err(admin_database_error)?;
+    let groups: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT g.name, COUNT(m.user_id) FROM `groups` g LEFT JOIN group_members m ON m.group_id = g.id
+         GROUP BY g.id, g.name ORDER BY g.name, g.id LIMIT 50 OFFSET ?"
+    ).bind(offset).fetch_all(&state.db).await.map_err(admin_database_error)?;
+    let (group_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM `groups`")
+        .fetch_one(&state.db).await.map_err(admin_database_error)?;
+    Ok(Json(serde_json::json!({
+        "users": users.iter().map(|(id, username, created)| serde_json::json!({
+            "id": id, "username": username, "created_at": created.and_utc().timestamp_millis()
+        })).collect::<Vec<_>>(),
+        "groups": groups.iter().map(|(name, count)| serde_json::json!({
+            "name": name, "member_count": count
+        })).collect::<Vec<_>>(),
+        "group_count": group_count,
+        "has_next": users.len() == 50 || groups.len() == 50
+    })))
+}
+
+#[derive(Deserialize)]
+struct RepairFriends {
+    user_id: Option<String>,
+}
+
+async fn repair_friendships(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Json(request): Json<RepairFriends>,
+) -> Result<Json<serde_json::Value>, AdminError> {
+    require_admin!(headers, state);
+    let user_id = request.user_id.as_deref();
+    let candidates: Vec<(String, String)> = sqlx::query_as(
+        "SELECT source.user_id, source.friend_id FROM friends source
+         LEFT JOIN friends reciprocal ON reciprocal.user_id = source.friend_id AND reciprocal.friend_id = source.user_id
+         WHERE source.status = 'accepted' AND reciprocal.id IS NULL
+         AND (? IS NULL OR source.user_id = ? OR source.friend_id = ?)"
+    ).bind(user_id).bind(user_id).bind(user_id)
+        .fetch_all(&state.db).await.map_err(admin_database_error)?;
+
+    let mut repaired = 0;
+    for (user, friend) in candidates {
+        let (mut tx, users_exist) = super::friends::lock_friendship(&state.db, &user, &friend).await?;
+        if !users_exist {
+            continue;
+        }
+        let result = sqlx::query(include_str!("../../db/repair_friendships.sql"))
+            .bind(&user).bind(&friend).execute(&mut *tx).await.map_err(admin_database_error)?;
+        tx.commit().await.map_err(admin_database_error)?;
+        if result.rows_affected() > 0 {
+            repaired += result.rows_affected();
+            super::friends::notify_friendship_changed(&state, &user, &friend);
+        }
+    }
+    tracing::info!(?user_id, repaired, "Admin completed friendship repair");
+    Ok(Json(serde_json::json!({"repaired": repaired})))
 }
 
 #[derive(Deserialize)]

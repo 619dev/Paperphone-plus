@@ -71,6 +71,12 @@ export const ru: Record<string, string> = {
   'moments.public': 'Все', 'moments.whitelist': 'Только выбранные', 'moments.blacklist': 'Все кроме',
   'moments.select_scope': 'Выбрать круг', 'moments.add_images': 'Добавить фото', 'moments.add_video': 'Добавить видео', 'moments.empty': 'Пока нет записей', 'moments.text_too_long': 'Текст до 1024 символов', 'moments.video_too_long': 'Видео до 10 минут', 'moments.upload_failed': 'Ошибка загрузки', 'moments.publish_failed': 'Ошибка публикации',
 
+  'timeline.add_federated': "Добавить другую федеративную ленту",
+  'timeline.local_timeline': "Локальная лента",
+  'timeline.server_address': "Адрес сервера",
+  'timeline.federation_unavailable': "Лента недоступна или сервер отключён.",
+  'timeline.federate_post': "Опубликовать в федеративных лентах",
+  'timeline.load_more': "Загрузить ещё",
   'timeline.title': 'Лента', 'timeline.post': 'Опубликовать', 'timeline.anonymous': 'Анонимно',
   'timeline.new_post': 'Новая запись', 'timeline.write_something': 'Поделитесь мыслями...', 'timeline.empty': 'Пока нет записей', 'timeline.detail': 'Подробности', 'timeline.comments': 'Комментарии', 'timeline.write_comment': 'Написать комментарий...', 'timeline.add_images': 'Добавить фото', 'timeline.add_video': 'Добавить видео', 'timeline.posting_anonymous': 'Анонимная публикация', 'timeline.posting_public': 'Публичная публикация', 'timeline.anon_desc': 'Другие не узнают вашу личность', 'timeline.public_desc': 'Ваш ник и аватар будут видны', 'timeline.text_too_long': 'Текст до 2048 символов', 'timeline.video_too_long': 'Видео до 10 минут', 'timeline.upload_failed': 'Ошибка загрузки', 'timeline.publish_failed': 'Ошибка публикации',
   'friend.remark': 'Заметка о друге', 'friend.remark_placeholder': 'Установить имя', 'friend.no_remark': 'Нет заметки', 'friend.original_name': 'Оригинальное имя', 'friend.privacy': 'Приватность моментов', 'friend.hide_their_moments': 'Скрыть их моменты', 'friend.hide_my_moments': 'Скрыть мои от них', 'friend.latest_moments': 'Последние моменты', 'friend.no_moments': 'Пока нет моментов', 'friend.has_video': 'Содержит видео',

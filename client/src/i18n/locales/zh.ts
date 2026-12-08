@@ -188,6 +188,12 @@ export const zh: Record<string, string> = {
   'moments.publish_failed': '发布失败',
 
   // Timeline
+  'timeline.add_federated': "添加其他跨服时间线",
+  'timeline.local_timeline': "本服时间线",
+  'timeline.server_address': "服务器地址",
+  'timeline.federation_unavailable': "时间线不可用，或管理员尚未启用此服务器。",
+  'timeline.federate_post': "公开到跨服时间线",
+  'timeline.load_more': "加载更多",
   'timeline.title': '时间线',
   'timeline.post': '发布',
   'timeline.anonymous': '匿名',

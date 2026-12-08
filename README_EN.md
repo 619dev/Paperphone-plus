@@ -5,7 +5,11 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.6.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.0-orange)](client/package.json)
+
+**2.7.0** adds read-only federated timelines. Select **Add another federated timeline** and enter a server address enabled by your administrator. Identified authors appear as `user1@example.com`, and anonymous posts stay anonymous. If the instance enables federation publishing, authors can choose to share each new post publicly. Friends, direct chats, groups, Moments, and calls remain local to the instance.
+
+The admin dashboard now lists local users with registration dates, group totals, group names and member counts, and federated sources. Administrators can run friendship repair for every account or one selected user. Set the HTTPS hostname, publishing switch, and sources in `deploy/federation.json` and update the Nginx routes. [Deployment guide](DEPLOY_EN.md#270-federated-timelines)
 
 **2.6.8** The shared frontend uses Lucide icons for mutual identity verification, group message status, calls, QR scanning, and settings. The chat composer retains emoji, recent emoji, and stickers.
 

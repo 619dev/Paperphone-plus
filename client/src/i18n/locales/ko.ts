@@ -69,6 +69,12 @@ export const ko: Record<string, string> = {
   'moments.public': '모두에게 공개', 'moments.whitelist': '선택한 사람만', 'moments.blacklist': '일부 제외',
   'moments.select_scope': '범위 선택', 'moments.add_images': '사진 추가', 'moments.add_video': '동영상 추가', 'moments.empty': '아직 게시물이 없습니다', 'moments.text_too_long': '텍스트는 1024자까지 가능합니다', 'moments.video_too_long': '동영상은 10분까지 가능합니다', 'moments.upload_failed': '업로드 실패', 'moments.publish_failed': '게시 실패',
 
+  'timeline.add_federated': "다른 연합 타임라인 추가",
+  'timeline.local_timeline': "로컬 타임라인",
+  'timeline.server_address': "서버 주소",
+  'timeline.federation_unavailable': "타임라인을 사용할 수 없거나 서버가 비활성화되었습니다.",
+  'timeline.federate_post': "연합 타임라인에 공개",
+  'timeline.load_more': "더 보기",
   'timeline.title': '타임라인', 'timeline.post': '게시', 'timeline.anonymous': '익명',
   'timeline.new_post': '새 게시물', 'timeline.write_something': '생각을 공유하세요...', 'timeline.empty': '아직 게시물이 없습니다', 'timeline.detail': '게시물 상세', 'timeline.comments': '댓글', 'timeline.write_comment': '댓글 작성...', 'timeline.add_images': '사진 추가', 'timeline.add_video': '동영상 추가', 'timeline.posting_anonymous': '익명 게시', 'timeline.posting_public': '공개 게시', 'timeline.anon_desc': '다른 사람에게 신원이 공개되지 않습니다', 'timeline.public_desc': '닉네임과 프로필 사진이 표시됩니다', 'timeline.text_too_long': '텍스트는 2048자까지 가능합니다', 'timeline.video_too_long': '동영상은 10분까지 가능합니다', 'timeline.upload_failed': '업로드 실패', 'timeline.publish_failed': '게시 실패',
   'friend.remark': '친구 메모', 'friend.remark_placeholder': '메모 이름 설정', 'friend.no_remark': '메모 없음', 'friend.original_name': '원래 이름', 'friend.privacy': '모먼트 권한', 'friend.hide_their_moments': '상대 모먼트 숨기기', 'friend.hide_my_moments': '내 모먼트 숨기기', 'friend.latest_moments': '최근 모먼트', 'friend.no_moments': '아직 모먼트가 없습니다', 'friend.has_video': '동영상 포함',

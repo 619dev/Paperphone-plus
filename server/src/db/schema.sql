@@ -431,3 +431,11 @@ ALTER TABLE users ADD COLUMN password_reset_version INT UNSIGNED NOT NULL DEFAUL
 ALTER TABLE user_totp ADD COLUMN reset_window_started_at DATETIME DEFAULT NULL;
 ALTER TABLE user_totp ADD COLUMN reset_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0;
 ALTER TABLE user_totp ADD COLUMN last_reset_totp_step BIGINT UNSIGNED DEFAULT NULL;
+
+CREATE TABLE IF NOT EXISTS federation_timeline_servers (
+  domain VARCHAR(253) CHARACTER SET ascii COLLATE ascii_general_ci PRIMARY KEY,
+  enabled TINYINT(1) NOT NULL
+) ENGINE=InnoDB;
+
+ALTER TABLE timeline_posts ADD COLUMN federate TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE timeline_posts ADD INDEX idx_timeline_federation (federate, id);

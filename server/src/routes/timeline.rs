@@ -17,6 +17,7 @@ pub fn router() -> Router<Arc<AppState>> {
 struct CreatePostReq {
     text_content: String,
     is_anonymous: Option<bool>,
+    federate: Option<bool>,
     media: Option<Vec<MediaItem>>,
 }
 
@@ -57,11 +58,18 @@ async fn create_post(
     }
 
     let anon = body.is_anonymous.unwrap_or(false) as i8;
-    let result = sqlx::query("INSERT INTO timeline_posts (user_id, text_content, is_anonymous) VALUES (?, ?, ?)")
-        .bind(&auth.0.id).bind(&body.text_content).bind(anon)
-        .execute(&state.db).await
-        .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))))?;
-
+    let federate = body.federate.unwrap_or(false);
+    if federate && !state.federation.publish_timeline {
+        return Err((axum::http::StatusCode::CONFLICT, Json(serde_json::json!({"error":"Timeline federation is disabled"}))));
+    }
+    let database_error = |e: sqlx::Error| {
+        tracing::error!(%e, "Could not create timeline post");
+        (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":"Timeline publish failed"})))
+    };
+    let mut transaction = state.db.begin().await.map_err(database_error)?;
+    let result = sqlx::query("INSERT INTO timeline_posts (user_id, text_content, is_anonymous, federate) VALUES (?, ?, ?, ?)")
+        .bind(&auth.0.id).bind(&body.text_content).bind(anon).bind(federate)
+        .execute(&mut *transaction).await.map_err(database_error)?;
     let post_id = result.last_insert_id();
 
     if let Some(media) = &body.media {
@@ -69,9 +77,10 @@ async fn create_post(
             let mt = item.media_type.as_deref().unwrap_or("image");
             sqlx::query("INSERT INTO timeline_media (post_id, url, media_type, thumbnail, duration, sort_order) VALUES (?, ?, ?, ?, ?, ?)")
                 .bind(post_id).bind(&item.url).bind(mt).bind(&item.thumbnail).bind(item.duration.unwrap_or(0)).bind(i as u8)
-                .execute(&state.db).await.ok();
+                .execute(&mut *transaction).await.map_err(database_error)?;
         }
     }
+    transaction.commit().await.map_err(database_error)?;
 
     Ok((axum::http::StatusCode::CREATED, Json(serde_json::json!({ "id": post_id }))))
 }

@@ -71,6 +71,12 @@ export const fr: Record<string, string> = {
   'moments.public': 'Tout le monde', 'moments.whitelist': 'Sélection uniquement', 'moments.blacklist': 'Tout sauf',
   'moments.select_scope': 'Sélectionner la portée', 'moments.add_images': 'Ajouter des images', 'moments.add_video': 'Ajouter une vidéo', 'moments.empty': 'Aucun moment', 'moments.text_too_long': 'Texte limité à 1024 caractères', 'moments.video_too_long': 'Vidéo limitée à 10 minutes', 'moments.upload_failed': 'Échec du téléchargement', 'moments.publish_failed': 'Échec de la publication',
 
+  'timeline.add_federated': "Ajouter un autre fil fédéré",
+  'timeline.local_timeline': "Fil local",
+  'timeline.server_address': "Adresse du serveur",
+  'timeline.federation_unavailable': "Fil indisponible ou serveur désactivé.",
+  'timeline.federate_post': "Publier sur les fils fédérés",
+  'timeline.load_more': "Charger plus",
   'timeline.title': 'Timeline', 'timeline.post': 'Publier', 'timeline.anonymous': 'Anonyme',
   'timeline.new_post': 'Nouvelle publication', 'timeline.write_something': 'Partagez vos pensées...', 'timeline.empty': 'Aucune publication', 'timeline.detail': 'Détail', 'timeline.comments': 'Commentaires', 'timeline.write_comment': 'Écrire un commentaire...', 'timeline.add_images': 'Ajouter des images', 'timeline.add_video': 'Ajouter une vidéo', 'timeline.posting_anonymous': 'Publication anonyme', 'timeline.posting_public': 'Publication publique', 'timeline.anon_desc': 'Votre identité restera cachée', 'timeline.public_desc': 'Votre nom et avatar seront visibles', 'timeline.text_too_long': 'Texte limité à 2048 caractères', 'timeline.video_too_long': 'Vidéo limitée à 10 minutes', 'timeline.upload_failed': 'Échec du téléchargement', 'timeline.publish_failed': 'Échec de la publication',
   'friend.remark': 'Note d\'ami', 'friend.remark_placeholder': 'Définir un surnom', 'friend.no_remark': 'Aucune note', 'friend.original_name': 'Nom original', 'friend.privacy': 'Confidentialité des moments', 'friend.hide_their_moments': 'Masquer ses moments', 'friend.hide_my_moments': 'Ne pas montrer mes moments', 'friend.latest_moments': 'Moments récents', 'friend.no_moments': 'Aucun moment', 'friend.has_video': 'Contient une vidéo',
