@@ -35,6 +35,8 @@ export const fr: Record<string, string> = {
   'chat.recording': 'Enregistrement...', 'chat.stop_recording': 'Arrêter', 'chat.voice_speed': 'Vitesse', 'chat.mic_failed': 'Impossible d\'accéder au micro',
   'chat.group_unencrypted_warning': 'Le chat de groupe n\'est pas chiffré. Les bots peuvent être ajoutés. Ne partagez pas d\'informations personnelles privées.',
 
+  'contacts.remote_request_unavailable': "Ce compte appartient à un autre serveur. Les demandes d’amitié entre serveurs sont indisponibles.",
+  'contacts.federated_search_help': "Saisissez un nom d’utilisateur local ou recherchez bob1@example.com sur un serveur autorisé.",
   'contacts.title': 'Contacts', 'contacts.friends': 'Amis', 'contacts.groups': 'Groupes',
   'contacts.requests': 'Demandes d\'amis', 'contacts.add': 'Ajouter un ami',
   'contacts.search_user': 'Rechercher des utilisateurs...', 'contacts.add_friend': 'Ajouter', 'contacts.already_friend': 'Déjà amis', 'contacts.request_message_hint': 'Écrire un message (max 512 car.)',
@@ -71,9 +73,7 @@ export const fr: Record<string, string> = {
   'moments.public': 'Tout le monde', 'moments.whitelist': 'Sélection uniquement', 'moments.blacklist': 'Tout sauf',
   'moments.select_scope': 'Sélectionner la portée', 'moments.add_images': 'Ajouter des images', 'moments.add_video': 'Ajouter une vidéo', 'moments.empty': 'Aucun moment', 'moments.text_too_long': 'Texte limité à 1024 caractères', 'moments.video_too_long': 'Vidéo limitée à 10 minutes', 'moments.upload_failed': 'Échec du téléchargement', 'moments.publish_failed': 'Échec de la publication',
 
-  'timeline.add_federated': "Ajouter un autre fil fédéré",
   'timeline.local_timeline': "Fil local",
-  'timeline.server_address': "Adresse du serveur",
   'timeline.federation_unavailable': "Fil indisponible ou serveur désactivé.",
   'timeline.federate_post': "Publier sur les fils fédérés",
   'timeline.load_more': "Charger plus",
@@ -89,6 +89,8 @@ export const fr: Record<string, string> = {
   'profile.my_qr': 'Mon QR code', 'profile.qr_scan_hint': 'Scannez ce QR code pour m\'ajouter comme ami',
   'ntfy.title': 'ntfy Push (Android Chine)', 'ntfy.description': 'Si votre téléphone Android ne prend pas en charge les services Google (Huawei, etc.), vous pouvez recevoir des notifications push via ntfy.', 'ntfy.step1': '1. Installez l\'application ntfy depuis votre magasin d\'apps', 'ntfy.step2': '2. Dans l\'app ntfy, appuyez sur + et abonnez-vous à ce sujet :', 'ntfy.step3': '3. Appuyez sur le bouton ci-dessous pour vous inscrire', 'ntfy.register': 'Enregistrer le push', 'ntfy.registered': 'Enregistré', 'ntfy.copy_topic': 'Copier le sujet', 'ntfy.copied': 'Copié', 'ntfy.download_ntfy': 'Télécharger ntfy', 'ntfy.register_failed': 'Échec de l\'inscription, veuillez réessayer',
 
+  'call.local_group_only': "Les appels de groupe sont réservés aux membres de ce serveur.",
+  'call.local_friends_only': "Les appels audio et vidéo sont réservés aux amis de ce serveur.",
   'call.incoming': 'Appel entrant', 'call.outgoing': 'Appel en cours...', 'call.connected': 'Connecté',
   'call.ended': 'Appel terminé', 'call.video': 'Appel vidéo', 'call.voice': 'Appel vocal',
   'call.accept': 'Accepter', 'call.reject': 'Refuser', 'call.hangup': 'Raccrocher',

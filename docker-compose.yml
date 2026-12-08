@@ -44,17 +44,12 @@ services:
       APNS_RELAY_KEY: ${APNS_RELAY_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       STICKER_PACKS: ${STICKER_PACKS:-}
-      FEDERATION_CONFIG_PATH: /app/federation.json
+      FEDERATION_DOMAIN: ${FEDERATION_DOMAIN:-}
+      FEDERATION_PUBLISH_TIMELINE: ${FEDERATION_PUBLISH_TIMELINE:-false}
       ADMIN_PATH: ${ADMIN_PATH:-/admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
     volumes:
       - uploads:/app/uploads
-      - type: bind
-        source: ./deploy/federation.json
-        target: /app/federation.json
-        read_only: true
-        bind:
-          create_host_path: false
     depends_on:
       mysql:
         condition: service_healthy

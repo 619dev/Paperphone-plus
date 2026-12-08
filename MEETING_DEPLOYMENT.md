@@ -51,4 +51,4 @@ HTTPS/WebSocket；LiveKit 的 TCP 7881 和 UDP 7882 必须在主机及云防火�
 
 ## 2.7.0 跨服时间线升级
 
-2.7.0 的联邦范围为只读公开时间线，私聊语音、视频通话和群会议继续在本服运行。使用新版 Nginx 示例时保留现有 LiveKit 反向代理和媒体端口设置，同时部署新版服务端和前端。跨服时间线使用 PaperPhonePlus API 域名及 HTTPS，LiveKit 继续使用原会议域名。[服务端升级说明](DEPLOY_CN.md#270-跨服时间线)
+2.7.0 的联邦范围为只读公开时间线，私聊语音、视频通话和群会议继续在本服运行。使用新版 Nginx 示例时保留现有 LiveKit 反向代理和媒体端口设置，同时部署新版服务端和前端。跨服时间线使用 PaperPhonePlus API 域名及 HTTPS，LiveKit 继续使用原会议域名。[服务端升级说明](DEPLOY_CN.md#272-跨服时间线)

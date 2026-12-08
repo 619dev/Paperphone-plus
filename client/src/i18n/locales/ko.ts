@@ -34,6 +34,8 @@ export const ko: Record<string, string> = {
   'chat.recording': '녹음 중...', 'chat.stop_recording': '중지', 'chat.voice_speed': '배속', 'chat.mic_failed': '마이크에 접근할 수 없습니다',
   'chat.group_unencrypted_warning': '그룹 채팅은 암호화되지 않습니다. 봇을 추가할 수 있습니다. 개인 정보를 공유하지 마세요.',
 
+  'contacts.remote_request_unavailable': "다른 서버의 계정입니다. 서버 간 친구 요청은 아직 사용할 수 없습니다.",
+  'contacts.federated_search_help': "로컬 사용자 이름을 입력하거나 관리자가 활성화한 서버에서 bob1@example.com을 검색하세요.",
   'contacts.title': '연락처', 'contacts.friends': '친구', 'contacts.groups': '그룹',
   'contacts.requests': '친구 요청', 'contacts.add': '친구 추가', 'contacts.search_user': '사용자 검색...',
   'contacts.search_no_results': '일치하는 사용자를 찾을 수 없습니다', 'contacts.search_failed': '검색 실패',
@@ -69,9 +71,7 @@ export const ko: Record<string, string> = {
   'moments.public': '모두에게 공개', 'moments.whitelist': '선택한 사람만', 'moments.blacklist': '일부 제외',
   'moments.select_scope': '범위 선택', 'moments.add_images': '사진 추가', 'moments.add_video': '동영상 추가', 'moments.empty': '아직 게시물이 없습니다', 'moments.text_too_long': '텍스트는 1024자까지 가능합니다', 'moments.video_too_long': '동영상은 10분까지 가능합니다', 'moments.upload_failed': '업로드 실패', 'moments.publish_failed': '게시 실패',
 
-  'timeline.add_federated': "다른 연합 타임라인 추가",
   'timeline.local_timeline': "로컬 타임라인",
-  'timeline.server_address': "서버 주소",
   'timeline.federation_unavailable': "타임라인을 사용할 수 없거나 서버가 비활성화되었습니다.",
   'timeline.federate_post': "연합 타임라인에 공개",
   'timeline.load_more': "더 보기",
@@ -87,6 +87,8 @@ export const ko: Record<string, string> = {
   'profile.my_qr': '내 QR 코드', 'profile.qr_scan_hint': '이 QR 코드를 스캔하여 친구로 추가',
   'ntfy.title': 'ntfy 푸시 (중국 Android)', 'ntfy.description': 'Android 기기가 Google 서비스를 지원하지 않는 경우(Huawei 등), ntfy를 통해 푸시 알림을 받을 수 있습니다.', 'ntfy.step1': '1. 앱 스토어에서 ntfy 앱을 설치하세요', 'ntfy.step2': '2. ntfy 앱에서 +를 탭하고 다음 주제를 구독하세요:', 'ntfy.step3': '3. 아래 버튼을 탭하여 등록하세요', 'ntfy.register': '푸시 등록', 'ntfy.registered': '등록됨', 'ntfy.copy_topic': '주제 복사', 'ntfy.copied': '복사됨', 'ntfy.download_ntfy': 'ntfy 앱 다운로드', 'ntfy.register_failed': '등록 실패, 다시 시도해 주세요',
 
+  'call.local_group_only': "그룹 통화는 이 서버의 구성원만 이용할 수 있습니다.",
+  'call.local_friends_only': "음성 및 영상 통화는 이 서버의 친구만 이용할 수 있습니다.",
   'call.incoming': '수신 전화', 'call.outgoing': '발신 중...', 'call.connected': '통화 중',
   'call.ended': '통화 종료', 'call.video': '영상 통화', 'call.voice': '음성 통화',
   'call.accept': '수락', 'call.reject': '거절', 'call.hangup': '종료',

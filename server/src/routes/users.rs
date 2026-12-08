@@ -38,6 +38,27 @@ async fn search_users(
         return Ok(Json(serde_json::json!([])));
     }
 
+    if let Some((username, host)) = query.rsplit_once('@') {
+        let host = host.to_ascii_lowercase();
+        if super::federation::valid_domain(&host) {
+            if state.federation.domain.as_deref() == Some(host.as_str()) {
+                let user: Option<(String, String, String, Option<String>, i8)> = sqlx::query_as(
+                    "SELECT id, username, nickname, avatar, is_online FROM users WHERE username = ?"
+                ).bind(username).fetch_optional(&state.db).await.map_err(|_| (
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({"error": "User search failed"}))
+                ))?;
+                return Ok(Json(serde_json::json!(user.into_iter().map(|(id, username, nickname, avatar, online)| {
+                    serde_json::json!({"id":id, "username":username, "nickname":nickname, "avatar":avatar, "is_online":online==1})
+                }).collect::<Vec<_>>())));
+            }
+            let user = super::federation::discover_user(&state, username, &host).await.map_err(|status| (
+                status, Json(serde_json::json!({"error": "Remote user search failed"}))
+            ))?;
+            return Ok(Json(serde_json::json!(user.into_iter().collect::<Vec<_>>())));
+        }
+    }
+
     let rows: Vec<(String, String, String, Option<String>, i8)> = sqlx::query_as(
         "SELECT id, username, nickname, avatar, is_online \
          FROM users \

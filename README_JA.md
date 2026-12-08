@@ -5,11 +5,9 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/バージョン-2.7.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/バージョン-2.7.2-orange)](client/package.json)
 
-**2.7.0** では、閲覧専用の連合タイムラインを追加しました。「他の連合タイムラインを追加」を選び、管理者が有効にしたサーバーのアドレスを入力します。投稿者名は `user1@example.com` 形式で表示され、匿名投稿は匿名のままです。サーバーで連合への公開が有効になっている場合、投稿者は新規投稿ごとに公開を選べます。フレンド、個別チャット、グループ、モーメント、通話は引き続き自分のサーバー内で利用できます。
-
-管理画面には、ローカルユーザーと登録日時、グループの総数・名前・メンバー数、連合の配信元を表示します。フレンド関係の修復は、全アカウントまたは指定したアカウントを対象に管理者が実行できます。`deploy/federation.json` に HTTPS ドメイン、連合公開の設定、配信元を記入し、Nginx のルーティングも更新してください。[英語の導入ガイド](DEPLOY_EN.md#270-federated-timelines)
+**2.7.2** 管理画面で連合タイムラインの配信元を設定すると、有効なサーバーがクライアントに自動表示されます。`bob1@example.com` 形式で他のサーバーのアカウントを検索できます。フレンド申請、グループ招待、通話は現在同じサーバー内で利用できます。[英語の導入ガイド](DEPLOY_EN.md#272-federated-timelines)
 
 **2.6.8**：共通フロントエンドでは、相互の本人確認、グループメッセージの状態、通話、QR コードの読み取り、設定に Lucide アイコンを使用します。チャットでは引き続き絵文字、最近使った絵文字、ステッカーを利用できます。
 

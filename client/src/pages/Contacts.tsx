@@ -361,7 +361,7 @@ export default function Contacts() {
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               ref={searchInputRef}
-              className="input" id="search-user-input"
+              className="input" id="search-user-input" aria-describedby="friend-search-help"
               type="search"
               enterKeyHint="search"
               autoComplete="off"
@@ -385,7 +385,10 @@ export default function Contacts() {
               {t('common.search')}
             </button>
           </div>
-          {searchResults.length > 0 && (
+          <p id="friend-search-help" style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
+            {t('contacts.federated_search_help')}
+          </p>
+          {searchResults.some(result => !result.remote_domain) && (
             <div style={{ marginTop: 8 }}>
               <div style={{ position: 'relative' }}>
                 <textarea
@@ -411,15 +414,16 @@ export default function Contacts() {
               <div className="avatar avatar-sm">{u.avatar ? <CachedImage src={u.avatar} alt="" /> : u.nickname?.[0]}</div>
               <div className="list-content">
                 <div className="name">{u.nickname}</div>
-                <div className="preview">@{u.username}</div>
+                <div className="preview">{u.remote_domain ? `${u.username}@${u.remote_domain}` : `@${u.username}`}</div>
+                {u.remote_domain && <div className="preview">{t('contacts.remote_request_unavailable')}</div>}
               </div>
-              <button
+              {!u.remote_domain && <button
                 className="btn btn-sm btn-primary"
                 disabled={friends.some(friend => friend.id === u.id)}
                 onClick={() => sendFriendRequest(u.id)}
               >
                 {friends.some(friend => friend.id === u.id) ? t('contacts.already_friend') : t('contacts.add_friend')}
-              </button>
+              </button>}
             </div>
           ))}
         </div>

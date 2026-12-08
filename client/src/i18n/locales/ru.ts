@@ -35,6 +35,8 @@ export const ru: Record<string, string> = {
   'chat.recording': 'Запись...', 'chat.stop_recording': 'Остановить', 'chat.voice_speed': 'Скорость', 'chat.mic_failed': 'Нет доступа к микрофону',
   'chat.group_unencrypted_warning': 'Групповой чат не зашифрован. Можно добавлять ботов. Не делитесь личной конфиденциальной информацией.',
 
+  'contacts.remote_request_unavailable': "Этот аккаунт находится на другом сервере. Межсерверные запросы дружбы пока недоступны.",
+  'contacts.federated_search_help': "Введите локальное имя пользователя или найдите bob1@example.com на сервере, разрешённом администратором.",
   'contacts.title': 'Контакты', 'contacts.friends': 'Друзья', 'contacts.groups': 'Группы',
   'contacts.requests': 'Заявки в друзья', 'contacts.add': 'Добавить друга',
   'contacts.search_user': 'Поиск пользователей...', 'contacts.add_friend': 'Добавить', 'contacts.already_friend': 'Уже в друзьях', 'contacts.request_message_hint': 'Написать сообщение (до 512 символов)',
@@ -71,9 +73,7 @@ export const ru: Record<string, string> = {
   'moments.public': 'Все', 'moments.whitelist': 'Только выбранные', 'moments.blacklist': 'Все кроме',
   'moments.select_scope': 'Выбрать круг', 'moments.add_images': 'Добавить фото', 'moments.add_video': 'Добавить видео', 'moments.empty': 'Пока нет записей', 'moments.text_too_long': 'Текст до 1024 символов', 'moments.video_too_long': 'Видео до 10 минут', 'moments.upload_failed': 'Ошибка загрузки', 'moments.publish_failed': 'Ошибка публикации',
 
-  'timeline.add_federated': "Добавить другую федеративную ленту",
   'timeline.local_timeline': "Локальная лента",
-  'timeline.server_address': "Адрес сервера",
   'timeline.federation_unavailable': "Лента недоступна или сервер отключён.",
   'timeline.federate_post': "Опубликовать в федеративных лентах",
   'timeline.load_more': "Загрузить ещё",
@@ -89,6 +89,8 @@ export const ru: Record<string, string> = {
   'profile.my_qr': 'Мой QR-код', 'profile.qr_scan_hint': 'Отсканируйте этот QR-код, чтобы добавить меня в друзья',
   'ntfy.title': 'ntfy Push (Android Китай)', 'ntfy.description': 'Если ваш Android-телефон не поддерживает сервисы Google (Huawei и др.), вы можете получать push-уведомления через ntfy.', 'ntfy.step1': '1. Установите приложение ntfy из магазина приложений', 'ntfy.step2': '2. В приложении ntfy нажмите + и подпишитесь на эту тему:', 'ntfy.step3': '3. Нажмите кнопку ниже для регистрации', 'ntfy.register': 'Зарегистрировать push', 'ntfy.registered': 'Зарегистрировано', 'ntfy.copy_topic': 'Копировать тему', 'ntfy.copied': 'Скопировано', 'ntfy.download_ntfy': 'Скачать ntfy', 'ntfy.register_failed': 'Регистрация не удалась, попробуйте снова',
 
+  'call.local_group_only': "Групповые звонки доступны только участникам с этого сервера.",
+  'call.local_friends_only': "Голосовые и видеозвонки доступны только друзьям на этом сервере.",
   'call.incoming': 'Входящий звонок', 'call.outgoing': 'Вызов...', 'call.connected': 'Подключён',
   'call.ended': 'Звонок завершён', 'call.video': 'Видеозвонок', 'call.voice': 'Голосовой звонок',
   'call.accept': 'Принять', 'call.reject': 'Отклонить', 'call.hangup': 'Завершить',

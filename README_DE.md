@@ -5,11 +5,9 @@ Eine WeChat-ähnliche Ende-zu-Ende-verschlüsselte Instant-Messaging-App mit zus
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
 
-**2.7.0** führt föderierte Chroniken im Lesemodus ein. Wähle **Weitere föderierte Chronik hinzufügen** und gib eine von der Administration freigegebene Serveradresse ein. Autorennamen erscheinen als `user1@example.com`, anonyme Beiträge bleiben anonym. Wenn der Server föderiertes Veröffentlichen erlaubt, können Autoren neue Beiträge einzeln freigeben. Freundschaften, Direktchats, Gruppen, Momente und Anrufe bleiben auf dem eigenen Server.
-
-Die Verwaltung zeigt lokale Konten mit Registrierungsdatum, die Anzahl der Gruppen, Gruppennamen und Mitgliederzahlen sowie die freigegebenen Server. Die Reparatur von Freundschaften lässt sich für alle Konten oder für ein einzelnes Konto starten. HTTPS-Domain, Veröffentlichungsoption und Quellen stehen in `deploy/federation.json`. Aktualisiere auch die Nginx-Routen. [Bereitstellungsanleitung auf Englisch](DEPLOY_EN.md#270-federated-timelines)
+**2.7.2** Die Verwaltung legt die Quellen der Chronik fest. Freigegebene Server erscheinen automatisch im Client. Entfernte Konten lassen sich als `bob1@example.com` suchen. Freundschaftsanfragen, Gruppeneinladungen und Anrufe sind derzeit auf den eigenen Server beschränkt. [Bereitstellungsanleitung auf Englisch](DEPLOY_EN.md#272-federated-timelines)
 
 **2.6.8** Das gemeinsame Frontend nutzt Lucide-Symbole für die gegenseitige Identitätsprüfung, den Status von Gruppennachrichten, Anrufe, QR-Scans und Einstellungen. Im Chat stehen weiterhin Emojis, zuletzt verwendete Emojis und Sticker zur Verfügung.
 

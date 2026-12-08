@@ -34,6 +34,8 @@ export const ja: Record<string, string> = {
   'chat.recording': '録音中...', 'chat.stop_recording': '停止', 'chat.voice_speed': '倍速', 'chat.mic_failed': 'マイクにアクセスできません',
   'chat.group_unencrypted_warning': 'グループチャットは暗号化されていません。ボットを追加できます。個人のプライバシー情報を共有しないでください。',
 
+  'contacts.remote_request_unavailable': "他のサーバーのアカウントです。サーバー間のフレンド申請は利用できません。",
+  'contacts.federated_search_help': "ローカルのユーザー名、または管理者が有効にしたサーバーの bob1@example.com を入力してください。",
   'contacts.title': '連絡先', 'contacts.friends': '友達', 'contacts.groups': 'グループ',
   'contacts.requests': '友達リクエスト', 'contacts.add': '友達を追加', 'contacts.search_user': 'ユーザーを検索...',
   'contacts.search_no_results': '一致するユーザーが見つかりません', 'contacts.search_failed': '検索に失敗しました',
@@ -69,9 +71,7 @@ export const ja: Record<string, string> = {
   'moments.public': '全員に公開', 'moments.whitelist': '選択した人のみ', 'moments.blacklist': '一部を除く全員',
   'moments.select_scope': '範囲を選択', 'moments.add_images': '画像を追加', 'moments.add_video': '動画を追加', 'moments.empty': 'まだ投稿がありません', 'moments.text_too_long': 'テキストは1024文字までです', 'moments.video_too_long': '動画は10分までです', 'moments.upload_failed': 'アップロード失敗', 'moments.publish_failed': '投稿失敗',
 
-  'timeline.add_federated': "他の連合タイムラインを追加",
   'timeline.local_timeline': "ローカルタイムライン",
-  'timeline.server_address': "サーバーアドレス",
   'timeline.federation_unavailable': "タイムラインが利用できないか、サーバーが無効です。",
   'timeline.federate_post': "連合タイムラインに公開",
   'timeline.load_more': "もっと見る",
@@ -86,6 +86,8 @@ export const ja: Record<string, string> = {
   'profile.about': 'について', 'profile.logout': 'ログアウト',  'profile.tags': 'タグ', 'profile.my_qr': 'マイQRコード', 'profile.qr_scan_hint': 'このQRコードをスキャンして友達に追加',
   'ntfy.title': 'ntfy プッシュ（中国Android）', 'ntfy.description': 'お使いのAndroid端末がGoogleサービスに対応していない場合（Huaweiなど）、ntfyでプッシュ通知を受信できます。', 'ntfy.step1': '1. アプリストアからntfyアプリをインストール', 'ntfy.step2': '2. ntfyアプリで＋をタップし、以下のトピックを購読：', 'ntfy.step3': '3. 下のボタンをタップして登録', 'ntfy.register': 'プッシュ登録', 'ntfy.registered': '登録済み', 'ntfy.copy_topic': 'トピックをコピー', 'ntfy.copied': 'コピーしました', 'ntfy.download_ntfy': 'ntfyアプリをダウンロード', 'ntfy.register_failed': '登録に失敗しました。もう一度お試しください',
 
+  'call.local_group_only': "グループ通話は同じサーバーのメンバーに限られます。",
+  'call.local_friends_only': "音声通話とビデオ通話は同じサーバーのフレンドに限られます。",
   'call.incoming': '着信', 'call.outgoing': '発信中...', 'call.connected': '通話中',
   'call.ended': '通話終了', 'call.video': 'ビデオ通話', 'call.voice': '音声通話',
   'call.accept': '応答', 'call.reject': '拒否', 'call.hangup': '終了',

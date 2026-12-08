@@ -119,13 +119,11 @@ docker compose logs -f server
 
 重新构建并部署 2.6.8 共享前端。此版本更新 Lucide 界面图标，可继续使用 2.6.7 服务端，无需额外的数据库迁移。部署后在「个人资料」页底部确认显示 `PaperPhonePlus v2.6.8`。
 
-## 2.7.0 跨服时间线
+## 2.7.2 跨服时间线
 
-Docker Compose 以只读方式挂载 `deploy/federation.json`。直接运行服务端时，可通过 `FEDERATION_CONFIG_PATH` 指向该文件。升级后服务端会创建跨服来源清单及帖子公开标记。
+- 在服务端环境中设置 `FEDERATION_DOMAIN`，填写本实例的公开 HTTPS 域名，例如 `api.example.com`。置空会关闭 WebFinger。设置 `FEDERATION_PUBLISH_TIMELINE=true` 后，发帖人可以逐条公开新帖。已有帖子保留原有可见范围。
+- 在管理后台的「跨服服务器」中启用远端 PaperPhonePlus 域名。远端需要公开 HTTPS 和 IPv4。客户端自动显示后台启用的来源。
+- 升级前记录旧文件里的来源，并在后台录入。数据库已有的后台来源会保留。Docker Compose 使用环境变量提供本服域名和发布开关。
+- 使用 `deploy/nginx/paperphone-plus.conf` 转发 `/.well-known/webfinger` 和 `/federation/v1/timeline`。启用的远端服务器支持按 `bob1@example.com` 查询账号。跨服好友申请和群聊成员邀请仍待接入。
 
-- `domain` 填本实例的公开 HTTPS 域名，例如 `api.example.com`。该域名应指向代理 PaperPhonePlus 的 Nginx 站点。设为 `null` 时关闭 WebFinger。
-- `publish_timeline` 默认为 `false`。开启后，发帖人可以为单条新帖选择「公开到跨服时间线」，访客可通过 HTTPS 读取这些帖子。已有帖子保持原来的可见范围。
-- `timeline_servers` 填允许直接读取的远端 PaperPhonePlus 域名。远端需要提供公开 HTTPS 和 IPv4 地址。也可在现有管理后台启用或停用某个域名，后台设置优先于文件。
-- 使用新版 `deploy/nginx/paperphone-plus.conf` 转发 `/.well-known/webfinger` 和 `/federation/v1/timeline`。时间线页面通过「添加其他跨服时间线」为当前账号添加页签。
-
-服务启动时不再修复好友关系。进入管理后台可以修复缺失的反向关系，或在用户列表里只修复指定账号。修复会跳过待确认和已拉黑的关系。
+进入管理后台可以修复缺失的反向好友关系，也可以指定账号。修复会跳过待确认和已拉黑的关系。

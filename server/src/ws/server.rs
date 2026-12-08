@@ -422,35 +422,30 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
         if call_types.contains(&msg_type) {
             let mut envelope = parsed.clone();
             envelope["from"] = serde_json::json!(uid);
-
-            if let Some(to) = parsed.get("to").and_then(|v| v.as_str()) {
+            let to = parsed.get("to").and_then(|value| value.as_str());
+            let recipients = if let Some(to) = to {
+                if !crate::routes::calls::local_call_peer(&state.db, &uid, to).await.unwrap_or(false) {
+                    continue;
+                }
+                vec![to.to_owned()]
+            } else if let Some(group_id) = parsed.get("group_id").and_then(|value| value.as_str()) {
+                crate::routes::calls::local_group_call_recipients(&state.db, group_id, &uid)
+                    .await.unwrap_or_default()
+            } else {
+                continue;
+            };
+            let ringing = msg_type == "call_offer" || msg_type == "call_invite";
+            for to in &recipients {
                 state.ws_clients.send_to_user(to, envelope.clone());
 
                 // Store pending call in Redis
-                if msg_type == "call_offer" || msg_type == "call_invite" {
+                if ringing {
                     if let Ok(mut conn) = state.redis.get().await {
                         let data = serde_json::to_string(&envelope).unwrap_or_default();
                         let _: Result<(), _> = deadpool_redis::redis::cmd("SET")
                             .arg(format!("pending_call:{}", to))
                             .arg(&data).arg("EX").arg(60)
                             .query_async(&mut *conn).await;
-                    }
-                }
-            } else if let Some(group_id) = parsed.get("group_id").and_then(|v| v.as_str()) {
-                let members: Vec<(String,)> = sqlx::query_as(
-                    "SELECT user_id FROM group_members WHERE group_id = ? AND user_id != ?"
-                ).bind(group_id).bind(&uid).fetch_all(&state.db).await.unwrap_or_default();
-
-                for (mid,) in &members {
-                    state.ws_clients.send_to_user(mid, envelope.clone());
-                    if msg_type == "call_offer" || msg_type == "call_invite" {
-                        if let Ok(mut conn) = state.redis.get().await {
-                            let data = serde_json::to_string(&envelope).unwrap_or_default();
-                            let _: Result<(), _> = deadpool_redis::redis::cmd("SET")
-                                .arg(format!("pending_call:{}", mid))
-                                .arg(&data).arg("EX").arg(60)
-                                .query_async(&mut *conn).await;
-                        }
                     }
                 }
             }
@@ -480,8 +475,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
             }
 
             // Push for incoming calls
-            if msg_type == "call_offer" || msg_type == "call_invite" {
-                push_incoming_call(&state, &uid, &parsed).await;
+            if ringing && !recipients.is_empty() {
+                push_incoming_call(&state, &uid, &parsed, &recipients).await;
             }
         }
 
@@ -509,18 +504,14 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                     }
                 }
 
-                // Broadcast to all group members except sender
-                let members: Vec<(String,)> = sqlx::query_as(
-                    "SELECT user_id FROM group_members WHERE group_id = ? AND user_id != ?"
-                ).bind(group_id).bind(&uid).fetch_all(&state.db).await.unwrap_or_default();
-
-                for (mid,) in &members {
-                    state.ws_clients.send_to_user(mid, envelope.clone());
+                let recipients = crate::routes::calls::local_group_call_recipients(&state.db, group_id, &uid)
+                    .await.unwrap_or_default();
+                for member in &recipients {
+                    state.ws_clients.send_to_user(member, envelope.clone());
                 }
 
-                // Push notification for group call invite
-                if msg_type == "group_call_invite" {
-                    push_incoming_call(&state, &uid, &parsed).await;
+                if msg_type == "group_call_invite" && !recipients.is_empty() {
+                    push_incoming_call(&state, &uid, &parsed, &recipients).await;
                 }
             }
         }
@@ -634,7 +625,7 @@ async fn push_offline_message(state: &Arc<AppState>, sender_id: &str, recipient_
     crate::services::apns::push_to_user(&state.db, &state.config, recipient_id, &name, "sent you a message").await;
 }
 
-async fn push_incoming_call(state: &Arc<AppState>, caller_id: &str, msg: &serde_json::Value) {
+async fn push_incoming_call(state: &Arc<AppState>, caller_id: &str, msg: &serde_json::Value, recipients: &[String]) {
     let sender: Option<(String, String)> = sqlx::query_as(
         "SELECT nickname, username FROM users WHERE id = ?"
     ).bind(caller_id).fetch_optional(&state.db).await.ok().flatten();
@@ -642,18 +633,9 @@ async fn push_incoming_call(state: &Arc<AppState>, caller_id: &str, msg: &serde_
     let is_video = msg.get("is_video").and_then(|v| v.as_bool()).unwrap_or(false);
     let body = if is_video { format!("{} invites you to a video call", name) } else { format!("{} invites you to a voice call", name) };
 
-    if let Some(to) = msg.get("to").and_then(|v| v.as_str()) {
-        crate::services::fcm::push_to_user(&state.db, &state.config, to, "PaperPhonePlus", &body).await;
-        crate::services::ntfy::push_to_user(&state.db, &state.config, to, "PaperPhonePlus", &body).await;
-        crate::services::apns::push_to_user(&state.db, &state.config, to, "PaperPhonePlus", &body).await;
-    } else if let Some(group_id) = msg.get("group_id").and_then(|v| v.as_str()) {
-        let members: Vec<(String,)> = sqlx::query_as(
-            "SELECT user_id FROM group_members WHERE group_id = ? AND user_id != ?"
-        ).bind(group_id).bind(caller_id).fetch_all(&state.db).await.unwrap_or_default();
-        for (mid,) in members {
-            crate::services::fcm::push_to_user(&state.db, &state.config, &mid, "PaperPhonePlus", &body).await;
-            crate::services::ntfy::push_to_user(&state.db, &state.config, &mid, "PaperPhonePlus", &body).await;
-            crate::services::apns::push_to_user(&state.db, &state.config, &mid, "PaperPhonePlus", &body).await;
-        }
+    for recipient in recipients {
+        crate::services::fcm::push_to_user(&state.db, &state.config, recipient, "PaperPhonePlus", &body).await;
+        crate::services::ntfy::push_to_user(&state.db, &state.config, recipient, "PaperPhonePlus", &body).await;
+        crate::services::apns::push_to_user(&state.db, &state.config, recipient, "PaperPhonePlus", &body).await;
     }
 }

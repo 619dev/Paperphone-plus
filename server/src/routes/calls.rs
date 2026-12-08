@@ -24,6 +24,39 @@ struct MeetingTokenRequest {
     call_id: String,
 }
 
+pub(crate) async fn local_call_peer(
+    db: &sqlx::MySqlPool,
+    caller: &str,
+    peer: &str,
+) -> Result<bool, sqlx::Error> {
+    let allowed: Option<i32> = sqlx::query_scalar(
+        "SELECT 1 FROM friends f
+         JOIN users caller ON caller.id = f.user_id
+         JOIN users peer ON peer.id = f.friend_id
+         WHERE f.user_id = ? AND f.friend_id = ? AND f.status = 'accepted'
+         AND NOT EXISTS (
+             SELECT 1 FROM user_blocks b
+             WHERE (b.user_id = caller.id AND b.blocked_id = peer.id)
+                OR (b.user_id = peer.id AND b.blocked_id = caller.id)
+         ) LIMIT 1",
+    ).bind(caller).bind(peer).fetch_optional(db).await?;
+    Ok(caller != peer && allowed.is_some())
+}
+
+pub(crate) async fn local_group_call_recipients(
+    db: &sqlx::MySqlPool,
+    group: &str,
+    caller: &str,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT member.user_id FROM group_members member
+         JOIN users recipient ON recipient.id = member.user_id
+         JOIN group_members sender ON sender.group_id = member.group_id AND sender.user_id = ?
+         JOIN users caller ON caller.id = sender.user_id
+         WHERE member.group_id = ? AND member.user_id <> sender.user_id",
+    ).bind(caller).bind(group).fetch_all(db).await
+}
+
 /// Mint a LiveKit token for a one-to-one call. Direct-call rooms are isolated
 /// from group rooms, and only accepted friends can obtain a token.
 async fn create_direct_token(
@@ -45,23 +78,17 @@ async fn create_direct_token(
         ));
     }
 
-    let friendship: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ? AND status = 'accepted' LIMIT 1",
-    )
-    .bind(&auth.0.id)
-    .bind(&body.peer_id)
-    .fetch_optional(&state.db)
-    .await
+    let allowed = local_call_peer(&state.db, &auth.0.id, &body.peer_id).await
     .map_err(|_| {
         (
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({"error": "Unable to validate friendship"})),
         )
     })?;
-    if friendship.is_none() {
+    if !allowed {
         return Err((
             axum::http::StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": "Direct calls are limited to accepted friends"})),
+            Json(serde_json::json!({"error": "Direct calls are limited to accepted friends on this server"})),
         ));
     }
 

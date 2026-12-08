@@ -119,13 +119,11 @@ The startup patch also adds password reset state to existing users and two-facto
 
 Rebuild and deploy the 2.6.8 shared frontend to ship the Lucide interface icons. This release works with the 2.6.7 server and requires no additional database migration. After deployment, confirm that the Profile footer shows `PaperPhonePlus v2.6.8`.
 
-## 2.7.0 federated timelines
+## 2.7.2 federated timelines
 
-Docker Compose mounts `deploy/federation.json` read-only. When running the server directly, set `FEDERATION_CONFIG_PATH` to this file. Startup migrates the timeline visibility field and the federated server directory.
+- Set `FEDERATION_DOMAIN` to this instance’s public HTTPS hostname, such as `api.example.com`. Leave it empty to disable WebFinger. Set `FEDERATION_PUBLISH_TIMELINE=true` to let authors opt individual new posts into public sharing. Existing posts retain their visibility.
+- Enable remote PaperPhonePlus hostnames under **Federated servers** in the admin dashboard. Each peer needs public HTTPS and IPv4. The client automatically displays enabled sources.
+- Before upgrading, record any sources that existed only in the previous configuration file and add them in the dashboard. Existing dashboard entries persist. Docker Compose uses environment variables for the local hostname and publishing setting.
+- Use `deploy/nginx/paperphone-plus.conf` to forward `/.well-known/webfinger` and `/federation/v1/timeline`. Users can look up accounts such as `bob1@example.com` on enabled peers. Federated friend requests and group invitations are pending.
 
-- Set `domain` to the instance's public HTTPS hostname, such as `api.example.com`. Point the hostname at the Nginx site that proxies PaperPhonePlus. A null value disables WebFinger.
-- `publish_timeline` defaults to false. When enabled, authors can opt individual new posts into federated timelines. These posts become publicly readable over HTTPS. Existing posts retain their existing visibility.
-- `timeline_servers` lists enabled remote PaperPhonePlus hostnames. Sources need public HTTPS and IPv4. Administrators can enable or disable sources in the admin dashboard. Dashboard settings take precedence over file defaults.
-- Use the updated `deploy/nginx/paperphone-plus.conf` to forward `/.well-known/webfinger` and `/federation/v1/timeline`. Users can subscribe from the timeline page.
-
-The server no longer repairs friendships on startup. Administrators can repair missing reciprocal records across all accounts or for a selected account. The repair preserves pending and blocked relationships.
+Administrators can repair missing reciprocal friendship records for every account or for one account. Repair preserves pending and blocked relationships.

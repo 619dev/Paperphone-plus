@@ -4,6 +4,14 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## 2.7.2
+
+- Make the admin dashboard the source of federated timeline servers and show enabled sources automatically in the client.
+- Add remote account lookup by full handle and enforce local call recipient checks for WebSocket signaling and push notifications.
+
+- 由管理后台统一维护跨服时间线来源，客户端自动显示已启用的服务器。
+- 支持用完整地址查询跨服账号，通话信令和推送仅可发给符合条件的本服用户。
+
 ## 2.7.0 (Unreleased / 未发布)
 
 - Added read-only federated timeline tabs, per-post public sharing, and an administrator-managed source list.

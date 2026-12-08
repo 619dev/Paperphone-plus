@@ -1279,6 +1279,9 @@ export default function Chat() {
           <h1>{t('chat.settings')}</h1>
         </div>
         <div className="page-body">
+          <p style={{ padding: '12px 16px 4px', fontSize: 13, color: 'var(--text-muted)' }}>
+            {t(isGroup ? 'call.local_group_only' : 'call.local_friends_only')}
+          </p>
           {!isGroup && (
             <div style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bg-card)', margin: '8px 16px', borderRadius: 12 }}>
               <span style={{ fontSize: 24 }}><Lock size={16} /></span>
@@ -1408,20 +1411,20 @@ export default function Chat() {
           <>
           {!isGroup && (
             <>
-              <button className="icon-btn" title={t('call.voice')}
+              <button className="icon-btn" aria-label={t('call.voice')} title={t('call.voice') + ' · ' + t('call.local_friends_only')}
                 onClick={() => call.startCall(id!, false)}
                 style={{ fontSize: 18 }}><Phone size={18} /></button>
-              <button className="icon-btn" title={t('call.video')}
+              <button className="icon-btn" aria-label={t('call.video')} title={t('call.video') + ' · ' + t('call.local_friends_only')}
                 onClick={() => call.startCall(id!, true)}
                 style={{ fontSize: 18 }}><VideoIcon size={18} /></button>
             </>
           )}
           {isGroup && (
             <>
-              <button className="icon-btn" title={t('call.group_voice') || 'Group Voice Call'}
+              <button className="icon-btn" aria-label={t('call.group_voice')} title={t('call.group_voice') + ' · ' + t('call.local_group_only')}
                 onClick={() => groupCall.startGroupCall(id!, false, group?.name)}
                 style={{ fontSize: 18 }}><Phone size={18} /></button>
-              <button className="icon-btn" title={t('call.group_video') || 'Group Video Call'}
+              <button className="icon-btn" aria-label={t('call.group_video')} title={t('call.group_video') + ' · ' + t('call.local_group_only')}
                 onClick={() => groupCall.startGroupCall(id!, true, group?.name)}
                 style={{ fontSize: 18 }}><VideoIcon size={18} /></button>
             </>

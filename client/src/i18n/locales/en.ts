@@ -84,6 +84,8 @@ export const en: Record<string, string> = {
   'chat.mic_failed': 'Cannot access microphone',
   'chat.group_unencrypted_warning': 'Group chat is unencrypted. Bots can be added. Do not share personal private information in group chats.',
 
+  'contacts.remote_request_unavailable': "This account is on another server. Cross-server friend requests are unavailable.",
+  'contacts.federated_search_help': "Enter a local username or look up bob1@example.com on a server enabled by your administrator.",
   'contacts.title': 'Contacts',
   'contacts.friends': 'Friends',
   'contacts.groups': 'Groups',
@@ -179,9 +181,7 @@ export const en: Record<string, string> = {
   'moments.upload_failed': 'Upload failed',
   'moments.publish_failed': 'Publish failed',
 
-  'timeline.add_federated': "Add another federated timeline",
   'timeline.local_timeline': "Local timeline",
-  'timeline.server_address': "Server address",
   'timeline.federation_unavailable': "Timeline unavailable or server not enabled.",
   'timeline.federate_post': "Publish to federated timelines",
   'timeline.load_more': "Load more",
@@ -248,6 +248,8 @@ export const en: Record<string, string> = {
 
   // PWA Install
 
+  'call.local_group_only': "Group voice and video calls are limited to members on this server.",
+  'call.local_friends_only': "Voice and video calls are limited to friends on this server.",
   'call.incoming': 'Incoming Call',
   'call.outgoing': 'Calling...',
   'call.connected': 'Connected',

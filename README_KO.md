@@ -5,11 +5,9 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.7.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.7.2-orange)](client/package.json)
 
-**2.7.0**에서 읽기 전용 연합 타임라인을 추가했습니다. **다른 연합 타임라인 추가**를 선택하고 관리자가 활성화한 서버 주소를 입력하세요. 작성자 주소는 `user1@example.com` 형식으로 표시되며 익명 게시물은 익명으로 유지됩니다. 서버가 연합 공개를 허용하면 작성자는 새 게시물마다 공개 여부를 선택할 수 있습니다. 친구, 개인 채팅, 그룹, 모멘트, 통화는 각 서버 안에서 이용할 수 있습니다.
-
-관리 화면에는 로컬 사용자와 가입 일시, 그룹 총수와 이름 및 멤버 수, 연합 타임라인 서버가 표시됩니다. 관리자는 모든 계정 또는 지정한 계정의 친구 관계를 복구할 수 있습니다. `deploy/federation.json`에서 HTTPS 도메인과 공개 여부, 서버 목록을 설정하고 Nginx 라우팅을 업데이트하세요. [영문 배포 안내](DEPLOY_EN.md#270-federated-timelines)
+**2.7.2** 관리 화면에서 타임라인 서버를 설정하면 활성화된 서버가 클라이언트에 자동으로 표시됩니다. `bob1@example.com` 형식으로 다른 서버의 계정을 검색할 수 있습니다. 친구 요청, 그룹 초대, 통화는 현재 같은 서버에서만 이용할 수 있습니다. [영문 배포 안내](DEPLOY_EN.md#272-federated-timelines)
 
 **2.6.8** 공용 프런트엔드에서 상호 신원 확인, 그룹 메시지 상태, 통화, QR 코드 스캔 및 설정에 Lucide 아이콘을 사용합니다. 채팅에서는 이모지, 최근 사용한 이모지, 스티커를 계속 사용할 수 있습니다.
 

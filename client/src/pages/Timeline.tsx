@@ -44,14 +44,11 @@ export default function Timeline() {
   const [posts, setPosts] = useState<any[]>(() => readOfflineData('timeline', []))
   const [sources, setSources] = useState<string[] | null>(null)
   const [canFederate, setCanFederate] = useState(false)
-  const [tabs, setTabs] = useState<string[]>(() => readOfflineData('timeline-tabs', []))
   const [server, setServer] = useState('')
   const [remotePosts, setRemotePosts] = useState<any[]>([])
   const [remoteLoading, setRemoteLoading] = useState(false)
   const [hasMoreRemote, setHasMoreRemote] = useState(false)
   const [remoteError, setRemoteError] = useState(false)
-  const [showAddServer, setShowAddServer] = useState(false)
-  const [serverInput, setServerInput] = useState('')
   const requestSequence = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const scrollPosition = useRef(0)
@@ -108,27 +105,6 @@ export default function Timeline() {
     if (host) void loadRemote(host)
   }
 
-  const addServer = () => {
-    const host = serverInput.trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/$/, '')
-    if (!sources?.includes(host)) {
-      setRemoteError(true)
-      return
-    }
-    const next = tabs.includes(host) ? tabs : [...tabs, host]
-    setTabs(next)
-    writeOfflineData('timeline-tabs', next)
-    setShowAddServer(false)
-    setServerInput('')
-    selectServer(host)
-  }
-
-  const removeServer = (host: string) => {
-    const next = tabs.filter(tab => tab !== host)
-    setTabs(next)
-    writeOfflineData('timeline-tabs', next)
-    if (server === host) selectServer('')
-  }
-
   const displayedPosts = server ? remotePosts : posts
   const displayedLoading = server ? remoteLoading : loading
   const remoteDetail = server ? remotePosts.find(item => item.id === selectedPost) : undefined
@@ -146,24 +122,13 @@ export default function Timeline() {
           <Pencil size={14} /> {t('timeline.post')}
         </button>
       </div>
-      {(sources !== null || tabs.length > 0) && (
-        <div style={{ padding: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      {!!sources?.length && (
+        <div aria-label={t('timeline.title')} style={{ padding: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-sm" aria-pressed={!server} onClick={() => selectServer('')}>{t('timeline.local_timeline')}</button>
-          {tabs.map(host => (
-            <span key={host}>
-              <button type="button" className="btn btn-sm" aria-pressed={server === host} onClick={() => selectServer(host)}>{host}</button>
-              <button type="button" className="btn btn-sm" aria-label={t('common.delete') + ' ' + host} onClick={() => removeServer(host)}><X size={14} /></button>
-            </span>
+          {sources.map(host => (
+            <button type="button" className="btn btn-sm" key={host}
+              aria-pressed={server === host} onClick={() => selectServer(host)}>{host}</button>
           ))}
-          <button type="button" className="btn btn-sm" onClick={() => setShowAddServer(!showAddServer)}>{t('timeline.add_federated')}</button>
-          {showAddServer && (
-            <form onSubmit={event => { event.preventDefault(); addServer() }}>
-              <input className="input" placeholder="example.com" aria-label={t('timeline.server_address')} list="timeline-sources"
-                value={serverInput} onChange={event => setServerInput(event.target.value)} required />
-              <datalist id="timeline-sources">{sources?.map(host => <option value={host} key={host} />)}</datalist>
-              <button className="btn btn-sm">{t('timeline.add_federated')}</button>
-            </form>
-          )}
         </div>
       )}
       <div ref={listRef} onScroll={e => { if (!selectedPost && !showComposer) scrollPosition.current = e.currentTarget.scrollTop }} className="page-body" style={{ padding: '4px 4px 80px' }}>

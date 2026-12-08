@@ -17,40 +17,32 @@ use crate::{auth::middleware::AuthUser, AppState};
 
 type ApiResult<T> = Result<Json<T>, StatusCode>;
 
-#[derive(Default, Deserialize)]
+#[derive(Default)]
 pub struct FederationConfig {
     pub domain: Option<String>,
-    #[serde(default)]
     pub publish_timeline: bool,
-    #[serde(default)]
-    pub timeline_servers: Vec<String>,
 }
 
 impl FederationConfig {
     pub fn load() -> Self {
-        let Some(path) = std::env::var_os("FEDERATION_CONFIG_PATH").filter(|p| !p.is_empty())
-        else {
-            return Self::default();
-        };
-        let config: Self =
-            serde_json::from_slice(&std::fs::read(path).expect("Read federation config"))
-                .expect("Parse federation config");
+        let domain = std::env::var("FEDERATION_DOMAIN")
+            .ok()
+            .map(|value| value.trim().to_ascii_lowercase())
+            .filter(|value| !value.is_empty());
+        let publish_timeline = std::env::var("FEDERATION_PUBLISH_TIMELINE")
+            .is_ok_and(|value| value.eq_ignore_ascii_case("true"));
         assert!(
-            config.domain.as_deref().is_none_or(valid_domain),
-            "Invalid federation domain"
+            domain.as_deref().is_none_or(valid_domain),
+            "Invalid FEDERATION_DOMAIN"
         );
         assert!(
-            !config.publish_timeline || config.domain.is_some(),
-            "Timeline federation requires a domain"
+            !publish_timeline || domain.is_some(),
+            "Timeline federation requires FEDERATION_DOMAIN"
         );
-        assert!(
-            config
-                .timeline_servers
-                .iter()
-                .all(|host| valid_domain(host)),
-            "Invalid timeline server"
-        );
-        config
+        Self {
+            domain,
+            publish_timeline,
+        }
     }
 }
 
@@ -181,19 +173,12 @@ pub async fn export_timeline(
 }
 
 pub async fn timeline_servers(state: &AppState) -> Result<BTreeMap<String, bool>, sqlx::Error> {
-    let mut servers: BTreeMap<String, bool> = state
-        .federation
-        .timeline_servers
-        .iter()
-        .map(|host| (host.clone(), true))
-        .collect();
-    let overrides: Vec<(String, bool)> = sqlx::query_as(
+    let servers: Vec<(String, bool)> = sqlx::query_as(
         "SELECT CONVERT(domain USING utf8mb4), enabled FROM federation_timeline_servers",
     )
     .fetch_all(&state.db)
     .await?;
-    servers.extend(overrides);
-    Ok(servers)
+    Ok(servers.into_iter().collect())
 }
 
 pub async fn sources(State(state): State<Arc<AppState>>, _user: AuthUser) -> ApiResult<Value> {
@@ -230,46 +215,14 @@ pub async fn remote_timeline(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    // Pin the connection to a validated public IPv4 address and keep HTTPS
-    // certificate verification tied to the configured DNS name.
-    let target = tokio::time::timeout(
-        Duration::from_secs(4),
-        tokio::net::lookup_host((host.as_str(), 443)),
-    )
-    .await
-    .map_err(|_| StatusCode::BAD_GATEWAY)?
-    .map_err(|_| StatusCode::BAD_GATEWAY)?
-    .find(|addr| matches!(addr.ip(), IpAddr::V4(ip) if public_ipv4(ip)))
-    .ok_or(StatusCode::BAD_GATEWAY)?;
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(8))
-        .resolve(&host, target)
-        .build()
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let client = peer_client(&host).await?;
     let mut request = client.get(format!("https://{host}/federation/v1/timeline"));
     if let Some(before) = cursor.before {
         request = request.query(&[("before", before)]);
     }
-    let mut response = request
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let mut payload = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?
-    {
-        if payload.len() + chunk.len() > 1_048_576 {
-            return Err(StatusCode::BAD_GATEWAY);
-        }
-        payload.extend(chunk);
-    }
-    let mut posts: Vec<TimelinePost> =
-        serde_json::from_slice(&payload).map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mut posts: Vec<TimelinePost> = peer_json(request, 1_048_576)
+        .await?
+        .ok_or(StatusCode::BAD_GATEWAY)?;
     posts.truncate(20);
     for post in &mut posts {
         post.username = post
@@ -291,6 +244,100 @@ pub async fn remote_timeline(
         });
     }
     Ok(Json(posts))
+}
+
+pub async fn discover_user(
+    state: &AppState,
+    username: &str,
+    host: &str,
+) -> Result<Option<Value>, StatusCode> {
+    if !valid_domain(host) || username.is_empty() || username.chars().count() > 64 {
+        return Ok(None);
+    }
+    let allowed: Option<bool> =
+        sqlx::query_scalar("SELECT enabled FROM federation_timeline_servers WHERE domain = ?")
+            .bind(host)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(database_error)?;
+    if allowed != Some(true) {
+        return Ok(None);
+    }
+
+    #[derive(Deserialize)]
+    struct Account {
+        subject: String,
+        properties: BTreeMap<String, String>,
+    }
+    let subject = format!("acct:{username}@{host}");
+    let client = peer_client(host).await?;
+    let request = client
+        .get(format!("https://{host}/.well-known/webfinger"))
+        .query(&[("resource", &subject)]);
+    let Some(account): Option<Account> = peer_json(request, 16_384).await? else {
+        return Ok(None);
+    };
+    if account.subject != subject {
+        return Ok(None);
+    }
+    let Some(remote_id) = account
+        .properties
+        .get("https://paperphoneplus.org/ns/user-id")
+        .and_then(|value| uuid::Uuid::parse_str(value).ok())
+    else {
+        return Ok(None);
+    };
+    Ok(Some(json!({
+        "id": format!("{remote_id}@{host}"),
+        "username": username,
+        "nickname": username,
+        "remote_domain": host,
+    })))
+}
+
+async fn peer_client(host: &str) -> Result<reqwest::Client, StatusCode> {
+    // Pin the connection to a validated public IPv4 address and keep HTTPS
+    // certificate verification tied to the configured DNS name.
+    let target = tokio::time::timeout(Duration::from_secs(4), tokio::net::lookup_host((host, 443)))
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+        .find(|addr| matches!(addr.ip(), IpAddr::V4(ip) if public_ipv4(ip)))
+        .ok_or(StatusCode::BAD_GATEWAY)?;
+    reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(8))
+        .resolve(host, target)
+        .build()
+        .map_err(|_| StatusCode::BAD_GATEWAY)
+}
+
+async fn peer_json<D: serde::de::DeserializeOwned>(
+    request: reqwest::RequestBuilder,
+    limit: usize,
+) -> Result<Option<D>, StatusCode> {
+    let mut response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    if !response.status().is_success() {
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    let mut payload = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+    {
+        if payload.len() + chunk.len() > limit {
+            return Err(StatusCode::BAD_GATEWAY);
+        }
+        payload.extend(chunk);
+    }
+    serde_json::from_slice(&payload)
+        .map(Some)
+        .map_err(|_| StatusCode::BAD_GATEWAY)
 }
 
 fn media_url(host: &str, value: &str) -> Option<String> {
@@ -453,7 +500,6 @@ mod tests {
             federation: FederationConfig {
                 domain: Some("paper.example.org".into()),
                 publish_timeline: true,
-                timeline_servers: vec!["peer.example.org".into()],
             },
         });
         let app = Router::new()
@@ -562,6 +608,45 @@ mod tests {
             .0,
             StatusCode::OK
         );
+        let (status, accounts) = call(
+            &app,
+            "GET",
+            "/api/users/search?q=bob1%40peer.example.org",
+            &token,
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(accounts, json!([]));
+
+        use crate::routes::calls::{local_call_peer, local_group_call_recipients};
+        assert!(local_call_peer(&db, "a", "b").await.unwrap());
+        assert!(!local_call_peer(&db, "a", "a@peer.example.org")
+            .await
+            .unwrap());
+        sqlx::query("INSERT INTO user_blocks (user_id, blocked_id) VALUES ('b','a')")
+            .execute(&db)
+            .await
+            .unwrap();
+        assert!(!local_call_peer(&db, "a", "b").await.unwrap());
+
+        sqlx::query("INSERT INTO `groups` (id, name, owner_id) VALUES ('group-test','test','a')")
+            .execute(&db)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO group_members (group_id, user_id) VALUES ('group-test','a'), ('group-test','b')")
+            .execute(&db).await.unwrap();
+        assert_eq!(
+            local_group_call_recipients(&db, "group-test", "a")
+                .await
+                .unwrap(),
+            vec!["b"]
+        );
+        assert!(local_group_call_recipients(&db, "group-test", "c")
+            .await
+            .unwrap()
+            .is_empty());
+
         let (status, sources) =
             call(&app, "GET", "/api/federation/sources", &token, Value::Null).await;
         assert_eq!(status, StatusCode::OK, "{sources}");

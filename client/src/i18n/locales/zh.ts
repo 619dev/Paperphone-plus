@@ -89,6 +89,8 @@ export const zh: Record<string, string> = {
   'chat.group_unencrypted_warning': '群聊未加密，可以添加群机器人，请勿在群聊透露个人隐私信息',
 
   // Contacts
+  'contacts.remote_request_unavailable': "该账号来自其他服务器，跨服好友申请暂不可用。",
+  'contacts.federated_search_help': "输入本服用户名，或用 bob1@example.com 查询管理员已启用的服务器。",
   'contacts.title': '联系人',
   'contacts.friends': '好友',
   'contacts.groups': '群组',
@@ -188,9 +190,7 @@ export const zh: Record<string, string> = {
   'moments.publish_failed': '发布失败',
 
   // Timeline
-  'timeline.add_federated': "添加其他跨服时间线",
   'timeline.local_timeline': "本服时间线",
-  'timeline.server_address': "服务器地址",
   'timeline.federation_unavailable': "时间线不可用，或管理员尚未启用此服务器。",
   'timeline.federate_post': "公开到跨服时间线",
   'timeline.load_more': "加载更多",
@@ -259,6 +259,8 @@ export const zh: Record<string, string> = {
   // PWA Install
 
   // Call
+  'call.local_group_only': "群语音和视频通话仅限本服成员。",
+  'call.local_friends_only': "语音和视频通话仅限本服好友。",
   'call.incoming': '来电',
   'call.outgoing': '呼叫中...',
   'call.connected': '通话中',
