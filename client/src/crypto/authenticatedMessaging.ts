@@ -33,11 +33,37 @@ async function checkPeer(id: string, ik: string, sign: string) {
   }
 }
 
-export async function encryptSignedPair(to: string, ik: string, sign: string, body: string, type: string, options?: { groupDistribution?: boolean }) {
+export interface FederatedIdentity {
+  local: string
+  peer: { id: string; username: string; ik_pub: string; kem_pub: string }
+}
+
+export async function pinFederatedIdentity(identity: FederatedIdentity) {
+  const owner = account()
+  const { local, peer } = identity
+  if (!local.startsWith(owner + '@') || !peer.id.includes('@')) throw new SecurityError('crypto.context')
+  const sodium = await initSodium()
+  if (sodium.from_base64(peer.ik_pub).length !== 32 || sodium.from_base64(peer.kem_pub).length !== 32) {
+    throw new SecurityError('crypto.identity_mismatch')
+  }
+  const name = `federated-peer-v1:${local}:${peer.id}`
+  const keys = JSON.stringify([peer.ik_pub, peer.kem_pub])
+  const stored = await getBrowserSecret(owner, name)
+  if (owner !== account()) throw new SecurityError('crypto.account_changed')
+  if (stored && stored !== keys) throw new SecurityError('crypto.key_changed')
+  if (!stored) await setBrowserSecret(owner, name, keys)
+}
+
+export async function encryptSignedPair(to: string, ik: string, sign: string, body: string, type: string, options?: { groupDistribution?: boolean; groupActor?: string; groupRecipientOnly?: boolean; federation?: FederatedIdentity }) {
   const keys = getKeys()
   if (!keys) throw new SecurityError('crypto.local_keys')
   if (!options?.groupDistribution) await checkPeer(to, ik, sign)
-  const from = account()
+  const federation = options?.federation
+  if (federation && (federation.peer.id !== to || federation.peer.ik_pub !== ik || federation.peer.kem_pub !== sign || type !== 'text')) {
+    throw new SecurityError('crypto.context')
+  }
+  if (federation) await pinFederatedIdentity(federation)
+  const from = federation?.local ?? (options?.groupDistribution ? options.groupActor : undefined) ?? account()
   async function seal(target: string, copy: 'recipient' | 'self') {
     // kem_pub is historically the Ed25519 public key in this client, not an ML-KEM key.
     const encrypted = await encryptHybrid(target, null, body)
@@ -45,22 +71,36 @@ export async function encryptSignedPair(to: string, ik: string, sign: string, bo
     const signature = await signMessage(new TextEncoder().encode(JSON.stringify(fields)), keys!.sign_priv)
     return { ciphertext: encrypted.ciphertext, header: PREFIX + JSON.stringify({ fields: fields.slice(0, 9), signature }) }
   }
+  if (options?.groupDistribution && options.groupRecipientOnly) {
+    const own = to === from
+    const sealed = await seal(own ? keys.ik_pub : ik, own ? 'self' : 'recipient')
+    return own ? { ciphertext: '', header: '', self_ciphertext: sealed.ciphertext, self_header: sealed.header }
+      : { ciphertext: sealed.ciphertext, header: sealed.header, self_ciphertext: '', self_header: '' }
+  }
   const recipient = await seal(ik, 'recipient')
   const self = await seal(keys.ik_pub, 'self')
   return { ciphertext: recipient.ciphertext, header: recipient.header, self_ciphertext: self.ciphertext, self_header: self.header }
 }
 
 let proofQueue: Promise<unknown> = Promise.resolve()
-export async function decryptSignedMessage(msg: any, options?: { processIdentity?: boolean; groupDistribution?: boolean }): Promise<string> {
+export async function decryptSignedMessage(msg: any, options?: { processIdentity?: boolean; groupDistribution?: boolean; federation?: FederatedIdentity; groupIdentity?: { actor: string; peer: PublishedIdentity } }): Promise<string> {
   const keys = getKeys()
   if (!keys) throw new SecurityError('crypto.local_keys')
-  const own = msg.from === account()
+  const federation = options?.federation
+  if (federation) {
+    const { local, peer } = federation
+    if (msg.msg_type !== 'text' || !((msg.from === local && msg.to === peer.id) || (msg.to === local && msg.from === peer.id))) {
+      throw new SecurityError('crypto.context')
+    }
+  }
+  const groupIdentity = options?.groupDistribution ? options.groupIdentity : undefined
+  const own = msg.from === (federation?.local ?? groupIdentity?.actor ?? account())
   const header = own ? msg.self_header : msg.header
   const ciphertext = own ? msg.self_ciphertext : msg.ciphertext
   const peerId = own ? msg.to : msg.from
   const groupDistribution = options?.groupDistribution
   if (!header?.startsWith(PREFIX)) {
-    if (groupDistribution) throw new SecurityError('crypto.unsigned')
+    if (groupDistribution || federation) throw new SecurityError('crypto.unsigned')
     // Legacy history is readable but explicitly never proves identity.
     if (await readTrust(peerId)) throw new SecurityError('crypto.unsigned')
     return securityText('verify.unsigned_history', { text: await decryptHybrid(header, keys.ik_priv, null, ciphertext) })
@@ -70,7 +110,7 @@ export async function decryptSignedMessage(msg: any, options?: { processIdentity
   if (!Array.isArray(f) || f.length !== 9 || f[0] !== DOMAIN || f[1] !== msg.from || f[2] !== msg.to || f[3] !== msg.msg_type || f[4] !== (own ? 'self' : 'recipient') || (own ? f[5] : f[6]) !== keys.ik_pub) throw new SecurityError('crypto.context')
   const sodium = await initSodium()
   if (!sodium.crypto_sign_verify_detached(sodium.from_base64(envelope.signature), new TextEncoder().encode(JSON.stringify([...f, ciphertext])), sodium.from_base64(f[7]))) throw new SecurityError('crypto.signature')
-  const peer = await get(`/api/users/${peerId}`).catch(async error => {
+  const peer = federation?.peer ?? groupIdentity?.peer ?? await get(`/api/users/${peerId}`).catch(async error => {
     if (groupDistribution) throw error
     const pinned = await readTrust(peerId)
     if (!pinned) throw error

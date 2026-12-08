@@ -149,7 +149,7 @@ async fn directory(
         "SELECT id, username, created_at FROM users ORDER BY created_at DESC, id LIMIT 50 OFFSET ?"
     ).bind(offset).fetch_all(&state.db).await.map_err(admin_database_error)?;
     let groups: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT g.name, COUNT(m.user_id) FROM `groups` g LEFT JOIN group_members m ON m.group_id = g.id
+        "SELECT g.name, COUNT(m.user_id) FROM `groups` g LEFT JOIN group_roster m ON m.group_id = g.id
          GROUP BY g.id, g.name ORDER BY g.name, g.id LIMIT 50 OFFSET ?"
     ).bind(offset).fetch_all(&state.db).await.map_err(admin_database_error)?;
     let (group_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM `groups`")

@@ -136,6 +136,26 @@ async function run() {
   assert.equal(JSON.parse(__secrets.get('b:identity-verification-v1:a')).sign,trustBefore.sign,'refresh never replaces a pinned key')
   assert.equal(await api.identityVerified('a',alice.publicKey,alice.sign.publicKey),false,'a key change revokes the old green badge globally')
   assert.equal(__outbox.length,0,'changed keys require explicit offline confirmation')
+  const aliceFederation = {
+    local: 'a@alice.example.org',
+    peer: { id: 'b@bob.example.org', username: 'bob', ik_pub: bob.publicKey, kem_pub: bob.sign.publicKey },
+  }
+  const bobFederation = {
+    local: aliceFederation.peer.id,
+    peer: { id: aliceFederation.local, username: 'alice', ik_pub: alice.publicKey, kem_pub: alice.sign.publicKey },
+  }
+  use('a', alice)
+  const federated = await api.encryptSignedPair(
+    aliceFederation.peer.id, bob.publicKey, bob.sign.publicKey, 'federated hello', 'text', { federation: aliceFederation },
+  )
+  const remoteMessage = { from: aliceFederation.local, to: bobFederation.local, msg_type: 'text', ...federated }
+  assert.equal(await api.decryptSignedMessage(remoteMessage, { federation: aliceFederation }), 'federated hello')
+  use('b', bob)
+  await api.pinFederatedIdentity(bobFederation)
+  assert.equal(await api.decryptSignedMessage(remoteMessage, { federation: bobFederation }), 'federated hello')
+  await assert.rejects(api.decryptSignedMessage({ ...remoteMessage, from: 'a@different.example.org' }, { federation: bobFederation }))
+  await assert.rejects(api.pinFederatedIdentity({ ...bobFederation, peer: { ...bobFederation.peer, kem_pub: bob.sign.publicKey } }))
+  await assert.rejects(api.decryptSignedMessage({ ...remoteMessage, header: undefined }, { federation: bobFederation }))
   console.log('PASS: signed round-trip, self history, tampering, wrong password, mutual challenge/receipt, replay, unsigned downgrade, identity replacement, automatic profile/history refresh, cooldown and identity trust invalidation')
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

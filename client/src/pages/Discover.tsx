@@ -29,6 +29,17 @@ export default function Discover() {
         } catch {}
         navigate(`/user/${userId}`)
       }
+    } else if (data.startsWith('paperphoneplus://federated-invite/')) {
+      const [host, owner, group, code, extra] = data.slice('paperphoneplus://federated-invite/'.length).split('/')
+      try {
+        if (!host || !owner || !group || !code || extra !== undefined) throw new Error('Invalid invite')
+        if (!confirm(t('group.federated_qr_confirm', { host }))) return
+        const res = await post('/api/federated-group-invites/qr', { host, owner, group, code })
+        if (res.group_id) navigate(`/group/${res.group_id}`)
+        else setScanResult(t('group.federated_qr_queued'))
+      } catch {
+        setScanResult(t('group.federated_qr_failed'))
+      }
     } else if (data.startsWith('paperphoneplus://invite/')) {
       const inviteId = data.replace('paperphoneplus://invite/', '')
       if (inviteId) {

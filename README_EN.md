@@ -7,7 +7,7 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 
 [![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
 
-**2.7.2** The admin dashboard controls timeline sources and the client displays enabled servers automatically. Look up remote accounts using `bob1@example.com`. Friend requests, group invitations, and voice and video calls currently operate within one server. [Deployment guide](DEPLOY_EN.md#272-federated-timelines)
+**2.7.2** Administrators manage timeline sources and clients display enabled servers automatically. Search Contacts for `bob1@example.com`, send a friend request, and exchange end-to-end encrypted private text after acceptance. Group owners can invite remote friends or create a federated QR code. Everyone uses the existing group conversation and a shared roster of up to 2,000 members. Group images, videos, voice messages, and files are encrypted before upload. Voice and video calls are restricted to local members. [Deployment guide](DEPLOY_EN.md#federated-friends-and-groups)
 
 **2.6.8** The shared frontend uses Lucide icons for mutual identity verification, group message status, calls, QR scanning, and settings. The chat composer retains emoji, recent emoji, and stickers.
 

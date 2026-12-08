@@ -7,7 +7,7 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 
 [![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
 
-**2.7.2** Le tableau de bord gère les sources du fil et le client affiche automatiquement les serveurs activés. Recherchez les comptes distants avec `bob1@example.com`. Les demandes d’amitié, les invitations de groupe et les appels restent locaux. [Guide de déploiement en anglais](DEPLOY_EN.md#272-federated-timelines)
+**2.7.2** L’administration active les sources du fil et le client les affiche automatiquement. Recherchez `bob1@example.com` dans les contacts et envoyez une demande d’amitié. Une fois la demande acceptée, vous pouvez échanger des messages privés chiffrés de bout en bout. Les propriétaires de groupes peuvent inviter des amis d’autres serveurs ou générer un code QR fédéré. Tous rejoignent la conversation existante, avec une liste commune de 2 000 membres au maximum. Les images, vidéos, messages vocaux et fichiers sont chiffrés avant l’envoi. Les appels audio et vidéo sont réservés aux membres locaux. [Guide de déploiement en anglais](DEPLOY_EN.md#federated-friends-and-groups)
 
 **2.6.8** L’interface commune utilise les icônes Lucide pour la vérification mutuelle de l’identité, le statut des messages de groupe, les appels, la lecture des codes QR et les paramètres. La saisie des messages conserve les émojis, les émojis récents et les stickers.
 

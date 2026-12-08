@@ -18,3 +18,8 @@ export async function getGroupHistory(group: string): Promise<ChatMessage[]> {
   }
   return pages.reverse().flat()
 }
+
+
+export async function getNewGroupMessages(group: string, after: number): Promise<ChatMessage[]> {
+  return get<ChatMessage[]>(`/api/messages/group/${group}?limit=200&after_seq=${after}`)
+}

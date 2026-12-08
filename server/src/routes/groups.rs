@@ -25,7 +25,7 @@ pub(super) async fn lock_epoch(tx: &mut sqlx::Transaction<'_, sqlx::MySql>, grou
         .bind(group).fetch_optional(&mut **tx).await.map_err(db_error)?;
     row.map(|r| r.0).ok_or_else(|| fail(axum::http::StatusCode::NOT_FOUND, "Group not found"))
 }
-async fn advance_epoch(tx: &mut sqlx::Transaction<'_, sqlx::MySql>, group: &str, epoch: u32) -> Result<u32, ApiError> {
+pub(super) async fn advance_epoch(tx: &mut sqlx::Transaction<'_, sqlx::MySql>, group: &str, epoch: u32) -> Result<u32, ApiError> {
     let next = epoch.checked_add(1).ok_or_else(|| fail(axum::http::StatusCode::CONFLICT, "Group epoch exhausted"))?;
     sqlx::query("UPDATE `groups` SET key_epoch=? WHERE id=?").bind(next).bind(group).execute(&mut **tx).await.map_err(db_error)?;
     sqlx::query("DELETE FROM group_sender_keys WHERE group_id=?").bind(group).execute(&mut **tx).await.map_err(db_error)?;
@@ -39,7 +39,13 @@ pub(super) async fn notify_rotation(state: &AppState, group: &str, epoch: u32, r
     }
 }
 
-const MAX_GROUP_MEMBERS: usize = 2000;
+pub(super) async fn require_group_actor(db: &sqlx::MySqlPool, group: &str, actor: &str) -> Result<(), ApiError> {
+    let member: Option<i32> = sqlx::query_scalar("SELECT 1 FROM group_roster WHERE group_id=? AND user_id=?")
+        .bind(group).bind(actor).fetch_optional(db).await.map_err(db_error)?;
+    member.map(|_| ()).ok_or_else(|| fail(axum::http::StatusCode::FORBIDDEN, "Not a group member"))
+}
+
+pub(super) const MAX_GROUP_MEMBERS: usize = 2000;
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
@@ -54,6 +60,8 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/join/{invite_id}", post(join_by_invite))
         .route("/{id}/auto-delete", put(update_auto_delete))
         .route("/{id}/encryption", put(toggle_encryption))
+        .route("/{id}/identities/{actor}", get(super::federated_group_chat::local_identity))
+        .route("/{id}/send", post(super::federated_group_chat::local_send))
         .route("/{id}/sender-keys", post(upload_sender_keys).get(get_sender_keys))
 }
 
@@ -99,19 +107,41 @@ async fn list_groups(
     .fetch_all(&state.db).await
     .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))))?;
 
-    let groups: Vec<serde_json::Value> = rows.iter().map(|(id, name, avatar, owner_id, notice, auto_del, muted, encrypted)| {
+    let mut groups: Vec<serde_json::Value> = rows.iter().map(|(id, name, avatar, owner_id, notice, auto_del, muted, encrypted)| {
         serde_json::json!({ "id": id, "name": name, "avatar": avatar, "owner_id": owner_id, "notice": notice, "auto_delete": auto_del, "muted": *muted == 1, "encrypted": *encrypted == 1 })
     }).collect();
 
+    let mirrored: Vec<(String,String,String,String)> = sqlx::query_as(
+        "SELECT CONVERT(i.group_id USING utf8mb4), i.group_name, CONVERT(i.host_domain USING utf8mb4),
+                CONVERT(i.invite_id USING utf8mb4)
+         FROM federated_group_invites i JOIN federation_timeline_servers s ON s.domain=i.host_domain AND s.enabled=1
+         WHERE i.local_id=? AND i.direction='incoming' AND i.status='accepted' AND i.access_key IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM `groups` g WHERE g.id=i.group_id)
+         ORDER BY i.expires_at DESC",
+    ).bind(&auth.0.id).fetch_all(&state.db).await.map_err(db_error)?;
+    let mut seen = std::collections::HashSet::new();
+    groups.extend(mirrored.into_iter().filter_map(|(id,name,host,actor)| {
+        seen.insert(id.clone()).then(||serde_json::json!({
+            "id":id,"name":name,"encrypted":true,"muted":false,"auto_delete":0,
+            "host_domain":host,"self_id":actor
+        }))
+    }));
     Ok(Json(serde_json::json!(groups)))
 }
 
-async fn get_group(
+pub(super) async fn get_group(
     State(state): State<Arc<AppState>>,
     auth: AuthUser,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    require_member(&state.db, &id, &auth.0.id).await?;
+    if let Some(remote) = super::federated_group_chat::remote_binding(&state, &auth.0.id, &id).await? {
+        return super::federated_group_chat::forward(&state, remote, &id, "detail", None, &[]).await;
+    }
+    group_detail(&state, &id, &auth.0.id).await
+}
+
+pub(super) async fn group_detail(state: &AppState, id: &str, actor: &str) -> Result<Json<serde_json::Value>, ApiError> {
+    require_group_actor(&state.db, id, actor).await?;
     let group: Option<(String, String, Option<String>, String, Option<String>, i32, i8, u32)> = sqlx::query_as(
         "SELECT id, name, avatar, owner_id, notice, auto_delete, encrypted, key_epoch FROM `groups` WHERE id = ?"
     )
@@ -122,22 +152,18 @@ async fn get_group(
     let (gid, name, avatar, owner_id, notice, auto_del, encrypted, key_epoch) = group
         .ok_or_else(|| (axum::http::StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "Group not found" }))))?;
 
-    // Get members
-    let members: Vec<(String, String, String, Option<String>, String, i8, String, String)> = sqlx::query_as(
-        "SELECT u.id, u.username, u.nickname, u.avatar, gm.role, gm.muted, u.ik_pub, u.kem_pub
-         FROM group_members gm JOIN users u ON u.id = gm.user_id
-         WHERE gm.group_id = ?"
-    )
-    .bind(&id)
-    .fetch_all(&state.db).await.unwrap_or_default();
-
-    let member_list: Vec<serde_json::Value> = members.iter().map(|(uid, username, nickname, avatar, role, muted, ik, sign)| {
-        serde_json::json!({ "id": uid, "username": username, "nickname": nickname, "avatar": avatar, "role": role, "muted": *muted == 1, "ik_pub":ik, "kem_pub":sign })
-    }).collect();
+    let members: Vec<(String, String, String, Option<String>, String, i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT user_id,username,nickname,avatar,role,CAST(muted AS SIGNED),ik_pub,kem_pub,remote_domain
+         FROM group_roster WHERE group_id=?"
+    ).bind(id).fetch_all(&state.db).await.map_err(db_error)?;
+    let member_list: Vec<_> = members.into_iter().map(|(uid,username,nickname,avatar,role,muted,ik,sign,remote_domain)|
+        serde_json::json!({"id":uid,"username":username,"nickname":nickname,"avatar":avatar,
+            "role":role,"muted":muted==1,"ik_pub":ik,"kem_pub":sign,"remote_domain":remote_domain})
+    ).collect();
 
     Ok(Json(serde_json::json!({
         "id": gid, "name": name, "avatar": avatar, "owner_id": owner_id,
-        "notice": notice, "auto_delete": auto_del, "encrypted": encrypted == 1, "key_epoch":key_epoch, "members": member_list
+        "notice": notice, "auto_delete": auto_del, "encrypted": encrypted == 1, "key_epoch":key_epoch, "members": member_list, "self_id":actor
     })))
 }
 
@@ -174,14 +200,21 @@ async fn disband_group(
     auth: AuthUser,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    // Only owner can disband
-    let owner: Option<(String,)> = sqlx::query_as("SELECT owner_id FROM `groups` WHERE id = ?")
-        .bind(&id).fetch_optional(&state.db).await.ok().flatten();
-    if owner.map(|o| o.0) != Some(auth.0.id.clone()) {
-        return Err((axum::http::StatusCode::FORBIDDEN, Json(serde_json::json!({ "error": "Only owner can disband" }))));
+    let mut tx = state.db.begin().await.map_err(db_error)?;
+    // Take the owner lock before the group row, as the federation invitation path does.
+    sqlx::query("SELECT id FROM users WHERE id=? FOR UPDATE")
+        .bind(&auth.0.id).fetch_optional(&mut *tx).await.map_err(db_error)?;
+    let owner: Option<String> = sqlx::query_scalar("SELECT owner_id FROM `groups` WHERE id=? FOR UPDATE")
+        .bind(&id).fetch_optional(&mut *tx).await.map_err(db_error)?;
+    if owner.as_deref() != Some(&auth.0.id) {
+        return Err(fail(axum::http::StatusCode::FORBIDDEN, "Only owner can disband"));
     }
-    let members: Vec<(String,)> = sqlx::query_as("SELECT user_id FROM group_members WHERE group_id=?").bind(&id).fetch_all(&state.db).await.map_err(db_error)?;
-    sqlx::query("DELETE FROM `groups` WHERE id=?").bind(&id).execute(&state.db).await.map_err(db_error)?;
+    let members: Vec<(String,)> = sqlx::query_as("SELECT user_id FROM group_members WHERE group_id=?")
+        .bind(&id).fetch_all(&mut *tx).await.map_err(db_error)?;
+    super::federated_groups::cancel_on_disband(&state, &mut tx, &auth.0.id, &id).await
+        .map_err(|status| fail(status, "Unable to cancel group invitations"))?;
+    sqlx::query("DELETE FROM `groups` WHERE id=?").bind(&id).execute(&mut *tx).await.map_err(db_error)?;
+    tx.commit().await.map_err(db_error)?;
     for (member,) in members { state.ws_clients.send_to_user(&member, serde_json::json!({"type":"group_removed","group_id":id})); }
     Ok(Json(serde_json::json!({ "ok": true })))
 }
@@ -202,9 +235,12 @@ async fn add_members(
     let member: Option<(String,)> = sqlx::query_as("SELECT user_id FROM group_members WHERE group_id=? AND user_id=?")
         .bind(&group_id).bind(&auth.0.id).fetch_optional(&mut *tx).await.map_err(db_error)?;
     if member.is_none() { return Err(fail(axum::http::StatusCode::FORBIDDEN, "Not a group member")); }
-    let (current,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM group_members WHERE group_id=?")
+    let (current,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM group_roster WHERE group_id=?")
         .bind(&group_id).fetch_one(&mut *tx).await.map_err(db_error)?;
-    let unique: std::collections::BTreeSet<_> = body.user_ids.iter().collect();
+    let existing: std::collections::BTreeSet<String> = sqlx::query_scalar::<_,String>(
+        "SELECT user_id FROM group_members WHERE group_id=?"
+    ).bind(&group_id).fetch_all(&mut *tx).await.map_err(db_error)?.into_iter().collect();
+    let unique: std::collections::BTreeSet<_> = body.user_ids.iter().filter(|id| !existing.contains(*id)).collect();
     if current as usize + unique.len() > MAX_GROUP_MEMBERS { return Err(fail(axum::http::StatusCode::BAD_REQUEST, "Group member limit exceeded")); }
     let next = epoch.checked_add(1).ok_or_else(|| fail(axum::http::StatusCode::CONFLICT, "Group epoch exhausted"))?;
     let mut added = Vec::new();
@@ -259,10 +295,18 @@ pub(super) async fn remove_member_and_rotate(
 }
 
 async fn remove_member(State(state): State<Arc<AppState>>, auth: AuthUser, Path((group_id,user_id)): Path<(String,String)>) -> Result<Json<serde_json::Value>, ApiError> {
+    if let Some(epoch) = super::federated_groups::revoke_actor(&state, &auth.0.id, &group_id, &user_id).await
+        .map_err(|status| fail(status,"Unable to revoke federated member"))? {
+        return Ok(Json(serde_json::json!({"ok":true,"key_epoch":epoch})));
+    }
     let epoch = revoke_member(&state, &auth.0.id, &group_id, &user_id, false).await?;
     Ok(Json(serde_json::json!({"ok":true,"key_epoch":epoch})))
 }
 async fn leave_group(State(state): State<Arc<AppState>>, auth: AuthUser, Path(id): Path<String>) -> Result<Json<serde_json::Value>, ApiError> {
+    if let Some(response) = super::federated_groups::leave_remote_group(&state, &auth.0.id, &id).await
+        .map_err(|status| fail(status,"Unable to leave federated group"))? {
+        return Ok(response);
+    }
     let epoch = revoke_member(&state, &auth.0.id, &id, &auth.0.id, true).await?;
     Ok(Json(serde_json::json!({"ok":true,"key_epoch":epoch})))
 }
@@ -302,10 +346,18 @@ async fn create_invite(
         .execute(&state.db).await
         .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))))?;
 
-    Ok(Json(serde_json::json!({ "invite_id": invite_id })))
+    let owner: Option<String> = sqlx::query_scalar("SELECT owner_id FROM `groups` WHERE id=?")
+        .bind(&group_id).fetch_optional(&state.db).await.map_err(db_error)?;
+    let host = state.federation.domain.as_deref().filter(|_| owner.as_deref() == Some(&auth.0.id));
+    let qr = match host {
+        Some(host) => format!("paperphoneplus://federated-invite/{host}/{}/{group_id}/{invite_id}", auth.0.id),
+        None => format!("paperphoneplus://invite/{invite_id}"),
+    };
+    Ok(Json(serde_json::json!({ "invite_id": invite_id, "qr":qr })))
+
 }
 
-async fn join_by_invite(
+pub(super) async fn join_by_invite(
     State(state): State<Arc<AppState>>,
     auth: AuthUser,
     Path(invite_id): Path<String>,
@@ -322,7 +374,12 @@ async fn join_by_invite(
 
     let mut tx = state.db.begin().await.map_err(db_error)?;
     let epoch = lock_epoch(&mut tx, &group_id).await?;
-    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM group_members WHERE group_id=?")
+    let already_member: Option<i32> = sqlx::query_scalar("SELECT 1 FROM group_members WHERE group_id=? AND user_id=?")
+        .bind(&group_id).bind(&auth.0.id).fetch_optional(&mut *tx).await.map_err(db_error)?;
+    if already_member.is_some() {
+        return Ok(Json(serde_json::json!({"ok":true,"group_id":group_id,"key_epoch":epoch})));
+    }
+    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM group_roster WHERE group_id=?")
         .bind(&group_id).fetch_one(&mut *tx).await.map_err(db_error)?;
     if count as usize >= MAX_GROUP_MEMBERS { return Err(fail(axum::http::StatusCode::BAD_REQUEST, "Group member limit exceeded")); }
     let next = epoch.checked_add(1).ok_or_else(|| fail(axum::http::StatusCode::CONFLICT, "Group epoch exhausted"))?;
@@ -421,13 +478,13 @@ pub(crate) async fn rotate_identity_groups(state: &AppState, user: &str) -> Resu
 
 // ── Sender Key Management ───────────────────────────────────────────────
 
-#[derive(Deserialize)]
-struct SenderKeyUpload {
+#[derive(Deserialize, serde::Serialize)]
+pub(super) struct SenderKeyUpload {
     distributions: Vec<SenderKeyDistEntry>,
     key_version: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 struct SenderKeyDistEntry {
     to_id: String,
     encrypted_key: String,
@@ -440,44 +497,70 @@ async fn upload_sender_keys(
     Path(group_id): Path<String>,
     Json(body): Json<SenderKeyUpload>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    if let Some(remote) = super::federated_group_chat::remote_binding(&state, &auth.0.id, &group_id).await? {
+        let payload = serde_json::to_value(body).map_err(|_| fail(axum::http::StatusCode::BAD_REQUEST, "Invalid sender keys"))?;
+        return super::federated_group_chat::forward(&state, remote, &group_id, "sender-keys", Some(payload), &[]).await;
+    }
+    publish_sender_keys(&state, &group_id, &auth.0.id, body).await
+}
+
+pub(super) async fn publish_sender_keys(state: &AppState, group_id: &str, actor: &str, body: SenderKeyUpload) -> Result<Json<serde_json::Value>, ApiError> {
     let mut tx = state.db.begin().await.map_err(db_error)?;
     let epoch = lock_epoch(&mut tx, &group_id).await?;
     if body.key_version != epoch { return Err(fail(axum::http::StatusCode::CONFLICT, "Sender key epoch expired; refresh group membership")); }
-    let members: Vec<(String,)> = sqlx::query_as("SELECT user_id FROM group_members WHERE group_id=?")
+    let members: Vec<(String,)> = sqlx::query_as("SELECT user_id FROM group_roster WHERE group_id=?")
         .bind(&group_id).fetch_all(&mut *tx).await.map_err(db_error)?;
     let expected: std::collections::BTreeSet<_> = members.iter().map(|m|m.0.as_str()).collect();
-    if !expected.contains(auth.0.id.as_str()) { return Err(fail(axum::http::StatusCode::FORBIDDEN, "Not a group member")); }
+    if !expected.contains(actor) { return Err(fail(axum::http::StatusCode::FORBIDDEN, "Not a group member")); }
     let actual: std::collections::BTreeSet<_> = body.distributions.iter().map(|d|d.to_id.as_str()).collect();
-    if expected != actual || actual.len() != body.distributions.len() || body.distributions.iter().any(|d| !d.header.starts_with("pps1.") || d.encrypted_key.is_empty()) {
+    if expected != actual || actual.len() != body.distributions.len() || body.distributions.iter().any(|d| !d.header.starts_with("pps1.") || d.header.len()>8192 || d.encrypted_key.is_empty() || d.encrypted_key.len()>4096) {
         return Err(fail(axum::http::StatusCode::BAD_REQUEST, "Signed key distributions must cover exactly the current members, including self"));
     }
     let published: Option<(u32,)> = sqlx::query_as("SELECT key_version FROM group_sender_keys WHERE group_id=? AND user_id=?")
-        .bind(&group_id).bind(&auth.0.id).fetch_optional(&mut *tx).await.map_err(db_error)?;
+        .bind(&group_id).bind(actor).fetch_optional(&mut *tx).await.map_err(db_error)?;
     if published.is_some() { return Err(fail(axum::http::StatusCode::CONFLICT, "Sender key already published; fetch existing key")); }
     sqlx::query("INSERT INTO group_sender_keys (group_id,user_id,key_version) VALUES (?,?,?)")
-        .bind(&group_id).bind(&auth.0.id).bind(epoch).execute(&mut *tx).await.map_err(db_error)?;
-    for dist in &body.distributions {
-        sqlx::query("INSERT INTO group_sender_key_distributions (group_id,from_id,to_id,encrypted_key,header,key_version) VALUES (?,?,?,?,?,?)")
-            .bind(&group_id).bind(&auth.0.id).bind(&dist.to_id).bind(&dist.encrypted_key).bind(&dist.header).bind(epoch)
-            .execute(&mut *tx).await.map_err(db_error)?;
-    }
+        .bind(&group_id).bind(actor).bind(epoch).execute(&mut *tx).await.map_err(db_error)?;
+    let mut insert = sqlx::QueryBuilder::<sqlx::MySql>::new(
+        "INSERT INTO group_sender_key_distributions (group_id,from_id,to_id,encrypted_key,header,key_version) "
+    );
+    insert.push_values(&body.distributions, |mut row, dist| {
+        row.push_bind(group_id).push_bind(actor).push_bind(&dist.to_id)
+            .push_bind(&dist.encrypted_key).push_bind(&dist.header).push_bind(epoch);
+    });
+    insert.build().execute(&mut *tx).await.map_err(db_error)?;
     tx.commit().await.map_err(db_error)?;
     for dist in &body.distributions {
-        state.ws_clients.send_to_user(&dist.to_id, serde_json::json!({"type":"sender_key_distribution","group_id":group_id,"from_id":auth.0.id,"to_id":dist.to_id,"encrypted_key":dist.encrypted_key,"header":dist.header,"key_version":epoch}));
+        state.ws_clients.send_to_user(&dist.to_id, serde_json::json!({"type":"sender_key_distribution","group_id":group_id,"from_id":actor,"to_id":dist.to_id,"encrypted_key":dist.encrypted_key,"header":dist.header,"key_version":epoch}));
     }
     Ok(Json(serde_json::json!({"ok":true,"key_epoch":epoch})))
 }
 
 async fn get_sender_keys(State(state): State<Arc<AppState>>, auth: AuthUser, Path(group_id): Path<String>) -> Result<Json<serde_json::Value>, ApiError> {
-    require_member(&state.db, &group_id, &auth.0.id).await?;
-    let rows: Vec<(String,String,String,u32)> = sqlx::query_as(
-        "SELECT d.from_id,d.encrypted_key,d.header,d.key_version FROM group_sender_key_distributions d
-         JOIN group_members gm ON gm.group_id=d.group_id AND gm.user_id=d.to_id
+    if let Some(remote) = super::federated_group_chat::remote_binding(&state, &auth.0.id, &group_id).await? {
+        return super::federated_group_chat::forward(&state, remote, &group_id, "sender-keys", None, &[]).await;
+    }
+    sender_keys(&state, &group_id, &auth.0.id).await
+}
+
+pub(super) async fn sender_keys(state: &AppState, group_id: &str, actor: &str) -> Result<Json<serde_json::Value>, ApiError> {
+    require_group_actor(&state.db, group_id, actor).await?;
+    let rows: Vec<(String,String,String,u32,Option<String>,Option<String>)> = sqlx::query_as(
+        "SELECT d.from_id,d.encrypted_key,d.header,d.key_version,
+                COALESCE(u.ik_pub,f.peer_ik),COALESCE(u.kem_pub,f.peer_sign)
+         FROM group_sender_key_distributions d
+         JOIN group_roster gm ON gm.group_id=d.group_id AND gm.user_id=d.to_id
+         LEFT JOIN users u ON u.id=d.from_id
+         LEFT JOIN federated_group_invites f ON f.group_id=d.group_id AND f.invite_id=d.from_id
+            AND f.direction='outgoing' AND f.joined_epoch IS NOT NULL
          WHERE d.group_id=? AND d.to_id=? AND d.key_version>=gm.joined_epoch ORDER BY d.key_version ASC")
-        .bind(&group_id).bind(&auth.0.id).fetch_all(&state.db).await.map_err(db_error)?;
-    let keys: Vec<_> = rows.into_iter().map(|(from,encrypted,header,epoch)| serde_json::json!({"from_id":from,"to_id":auth.0.id,"encrypted_key":encrypted,"header":header,"key_version":epoch})).collect();
+        .bind(group_id).bind(actor).fetch_all(&state.db).await.map_err(db_error)?;
+    let keys: Vec<_> = rows.into_iter().map(|(from,encrypted,header,epoch,ik,sign)| serde_json::json!({
+        "from_id":from,"to_id":actor,"encrypted_key":encrypted,"header":header,"key_version":epoch,
+        "identity":ik.zip(sign).map(|(ik,sign)|serde_json::json!({"ik_pub":ik,"kem_pub":sign}))
+    })).collect();
     let (epoch,): (u32,) = sqlx::query_as("SELECT key_epoch FROM `groups` WHERE id=?").bind(&group_id).fetch_one(&state.db).await.map_err(db_error)?;
-    Ok(Json(serde_json::json!({"keys":keys,"key_epoch":epoch})))
+    Ok(Json(serde_json::json!({"keys":keys,"key_epoch":epoch,"self_id":actor})))
 }
 
 #[cfg(test)]

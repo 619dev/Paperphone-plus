@@ -6,11 +6,15 @@ All notable changes and new features are recorded here. Historical entries below
 
 ## 2.7.2
 
-- Make the admin dashboard the source of federated timeline servers and show enabled sources automatically in the client.
-- Add remote account lookup by full handle and enforce local call recipient checks for WebSocket signaling and push notifications.
+- Manage timeline sources in the admin dashboard and show enabled sources automatically.
+- Add HTTPS peer-to-peer friend requests, acceptance, single-sided removal, and end-to-end encrypted cross-server private text.
+- Add cross-server invitations and QR admission to existing groups. Preserve one roster of up to 2,000 members, signed Sender Keys, and local-only voice and video calling.
+- Encrypt group images, video, voice messages, and files before upload. Add federation UI text in all eight languages.
 
-- 由管理后台统一维护跨服时间线来源，客户端自动显示已启用的服务器。
-- 支持用完整地址查询跨服账号，通话信令和推送仅可发给符合条件的本服用户。
+- 由管理后台管理跨服时间线来源，客户端自动显示已启用的服务器。
+- 通过服务器间 HTTPS 直连处理跨服好友申请、确认和单向移除，支持端到端加密文字私聊。
+- 原有群聊支持跨服邀请和二维码入群，共用最多 2000 人的名单和签名 Sender Key。音视频通话仅限本服。
+- 群图片、视频、语音消息和文件在上传前加密，补齐八种语言的跨服界面文案。
 
 ## 2.7.0 (Unreleased / 未发布)
 

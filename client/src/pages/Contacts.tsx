@@ -4,12 +4,22 @@ import IdentityBadge from '../components/IdentityBadge'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { get, post, del, put } from '../api/http'
+import { federatedGroupInvitesPath, respondToFederatedGroupInvite, type FederatedGroupInvite } from '../api/federatedGroups'
 import { useStore, Friend, Group } from '../store'
 import { useI18n } from '../hooks/useI18n'
 import { onWs } from '../api/socket'
 import { ChevronLeft, Plus, Tag, Users, X, Pencil, Check, UserPlus } from 'lucide-react'
 
 type Tab = 'friends' | 'groups' | 'requests' | 'tags'
+
+interface FederatedContact {
+  id: string
+  domain: string
+  username: string
+  direction: 'incoming' | 'outgoing'
+  status: 'pending' | 'accepted'
+  message?: string
+}
 
 interface Tag {
   id: number
@@ -57,12 +67,27 @@ export default function Contacts() {
   // Friends tab: group by tag toggle
   const [groupByTag, setGroupByTag] = useState(false)
 
+  const [remoteContacts, setRemoteContacts] = useState<FederatedContact[]>([])
+  const refreshRemoteContacts = useCallback(() =>
+    get<FederatedContact[]>('/api/federated-contacts').then(setRemoteContacts).catch(() => {}), [])
+  const pendingRemote = remoteContacts.filter(contact => contact.status === 'pending')
+  const acceptedRemote = remoteContacts.filter(contact => contact.status === 'accepted')
+  const [groupInvites, setGroupInvites] = useState<FederatedGroupInvite[]>([])
+  const [workingInvite, setWorkingInvite] = useState<string>()
+  const refreshGroupInvites = useCallback(() =>
+    get<FederatedGroupInvite[]>(federatedGroupInvitesPath).then(setGroupInvites).catch(() => {}), [])
+
+  const incomingCount = requests.length + pendingRemote.filter(contact => contact.direction === 'incoming').length
+    + groupInvites.filter(invite => invite.status === 'pending').length
+
   const loadContacts = useCallback(() => {
     get<Friend[]>('/api/friends').then(setFriends).catch(() => {})
     get('/api/groups').then(setGroups).catch(() => {})
     get('/api/friends/requests').then(setRequests).catch(() => {})
+    void refreshRemoteContacts()
+    void refreshGroupInvites()
     loadTagData()
-  }, [])
+  }, [refreshRemoteContacts, refreshGroupInvites])
 
   useEffect(() => {
     loadContacts()
@@ -83,11 +108,13 @@ export default function Contacts() {
       // Someone sent us a request — refresh requests
       get('/api/friends/requests').then(setRequests).catch(() => {})
     })
-    const unsub3 = onWs('friendship_changed', () =>
+    const unsub3 = onWs('friendship_changed', () => {
       get('/api/friends/requests').then(setRequests).catch(() => {})
-    )
-    return () => { unsub1(); unsub2(); unsub3() }
-  }, [])
+      void refreshRemoteContacts()
+    })
+    const unsub4 = onWs('federated_group_invite_changed', () => { void refreshGroupInvites() })
+    return () => { unsub1(); unsub2(); unsub3(); unsub4() }
+  }, [refreshGroupInvites, refreshRemoteContacts])
 
   const loadTagData = useCallback(async () => {
     try {
@@ -156,6 +183,41 @@ export default function Contacts() {
     } catch (err: any) {
       alert(err.message || t('common.error'))
     }
+  }
+
+  const requestRemoteContact = async (id: string, username: string, domain: string) => {
+    try {
+      const result = await post<{ already_friends?: boolean }>('/api/federated-contacts/request', {
+        id, username, domain, message: requestMsg || null,
+      })
+      setRequestMsg('')
+      setSearchResults([])
+      setSearchQ('')
+      setShowAdd(false)
+      await refreshRemoteContacts()
+      alert(t(result.already_friends ? 'contacts.already_friend' : 'contacts.remote_request_queued'))
+    } catch { alert(t('common.error')) }
+  }
+
+  const updateRemoteContact = async (contact: FederatedContact, accept: boolean) => {
+    if (!accept && !confirm(t('contacts.remote_remove_confirm'))) return
+    const path = '/api/federated-contacts/' + encodeURIComponent(contact.domain) + '/' + encodeURIComponent(contact.id)
+    try {
+      if (accept) await post(path + '/accept', {})
+      else await del(path)
+      await refreshRemoteContacts()
+    } catch { alert(t('common.error')) }
+  }
+
+  const respondToGroupInvite = async (invite: FederatedGroupInvite, accept: boolean) => {
+    if (workingInvite || (!accept && !confirm(t('group.federated_invite_cancel_confirm')))) return
+    setWorkingInvite(invite.id)
+    try {
+      await respondToFederatedGroupInvite(invite, accept)
+      get('/api/groups').then(setGroups).catch(() => {})
+      await refreshGroupInvites()
+    } catch { alert(t('common.error')) }
+    finally { setWorkingInvite(undefined) }
   }
 
   const acceptRequest = async (friendId: string) => {
@@ -388,7 +450,7 @@ export default function Contacts() {
           <p id="friend-search-help" style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
             {t('contacts.federated_search_help')}
           </p>
-          {searchResults.some(result => !result.remote_domain) && (
+          {searchResults.length > 0 && (
             <div style={{ marginTop: 8 }}>
               <div style={{ position: 'relative' }}>
                 <textarea
@@ -415,15 +477,14 @@ export default function Contacts() {
               <div className="list-content">
                 <div className="name">{u.nickname}</div>
                 <div className="preview">{u.remote_domain ? `${u.username}@${u.remote_domain}` : `@${u.username}`}</div>
-                {u.remote_domain && <div className="preview">{t('contacts.remote_request_unavailable')}</div>}
               </div>
-              {!u.remote_domain && <button
+              <button
                 className="btn btn-sm btn-primary"
                 disabled={friends.some(friend => friend.id === u.id)}
-                onClick={() => sendFriendRequest(u.id)}
+                onClick={() => u.remote_domain ? requestRemoteContact(u.id, u.username, u.remote_domain) : sendFriendRequest(u.id)}
               >
                 {friends.some(friend => friend.id === u.id) ? t('contacts.already_friend') : t('contacts.add_friend')}
-              </button>}
+              </button>
             </div>
           ))}
         </div>
@@ -442,7 +503,7 @@ export default function Contacts() {
             }}
           >
             {t(`contacts.${tb}`)}
-            {tb === 'requests' && requests.length > 0 && ` (${requests.length})`}
+            {tb === 'requests' && incomingCount > 0 && ` (${incomingCount})`}
           </button>
         ))}
       </div>
@@ -543,7 +604,24 @@ export default function Contacts() {
               </>
             )}
 
-            {friends.length === 0 && (
+            {acceptedRemote.length > 0 && (
+              <section>
+                <h2 className="section-title">{t('contacts.remote_contacts')}</h2>
+                {acceptedRemote.map(contact => (
+                  <div className="list-item" key={contact.id + '@' + contact.domain}>
+                    <div className="list-content">
+                      <div className="name">{contact.username}@{contact.domain}</div>
+                      <div className="preview">{t('chat.federated_text_only')}</div>
+                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => navigate(
+                      `/federated-chat/${encodeURIComponent(contact.domain)}/${encodeURIComponent(contact.id)}`
+                    )}>{t('contacts.remote_chat')}</button>
+                    <button className="btn btn-sm" onClick={() => updateRemoteContact(contact, false)}>{t('common.delete')}</button>
+                  </div>
+                ))}
+              </section>
+            )}
+            {friends.length === 0 && acceptedRemote.length === 0 && (
               <div className="empty-state"><div className="icon"><Users size={18} /></div><div>{t('contacts.empty')}</div></div>
             )}
           </>
@@ -652,6 +730,46 @@ export default function Contacts() {
             </button>
           </div>
         ))}
+
+        {tab === 'requests' && pendingRemote.map(contact => (
+          <div key={contact.id + '@' + contact.domain} className="list-item">
+            <div className="list-content">
+              <div className="name">{contact.username}@{contact.domain}</div>
+              {contact.direction === 'outgoing' && <div className="preview">{t('contacts.remote_request_pending')}</div>}
+              {contact.message && <div className="preview">{contact.message}</div>}
+            </div>
+            {contact.direction === 'incoming' && (
+              <button className="btn btn-sm btn-primary" onClick={() => updateRemoteContact(contact, true)}>{t('contacts.accept')}</button>
+            )}
+            <button className="btn btn-sm" onClick={() => updateRemoteContact(contact, false)}>{t('common.delete')}</button>
+          </div>
+        ))}
+
+        {tab === 'requests' && groupInvites.length > 0 && <section>
+          <h2 className="section-title">{t('group.federated_invites')}</h2>
+          {groupInvites.map(invite => (
+            <div key={invite.host + ':' + invite.id} className="list-item">
+              <div className="list-content">
+                <div className="name">{invite.group_name}</div>
+                <div className="preview">{invite.username}@{invite.domain}</div>
+                <div className="preview">
+                  {t(invite.status === 'pending' ? 'group.federated_invite_explanation' : 'group.federated_invite_accepted')}
+                </div>
+              </div>
+              {invite.status === 'pending' && (
+                <button className="btn btn-sm btn-primary" disabled={!!workingInvite}
+                  onClick={() => respondToGroupInvite(invite, true)}>{t('contacts.accept')}</button>
+              )}
+              {invite.status === 'accepted' && (
+                <button className="btn btn-sm btn-primary" onClick={() => navigate(
+                  `/chat/${encodeURIComponent(invite.group_id)}?group=1`
+                )}>{t('contacts.remote_chat')}</button>
+              )}
+              <button className="btn btn-sm" disabled={!!workingInvite}
+                onClick={() => respondToGroupInvite(invite, false)}>{t('group.federated_invite_cancel')}</button>
+            </div>
+          ))}
+        </section>}
 
         {/* ── Tags Tab ───────────────────────────────── */}
         {tab === 'tags' && (

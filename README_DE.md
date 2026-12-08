@@ -7,7 +7,7 @@ Eine WeChat-ähnliche Ende-zu-Ende-verschlüsselte Instant-Messaging-App mit zus
 
 [![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
 
-**2.7.2** Die Verwaltung legt die Quellen der Chronik fest. Freigegebene Server erscheinen automatisch im Client. Entfernte Konten lassen sich als `bob1@example.com` suchen. Freundschaftsanfragen, Gruppeneinladungen und Anrufe sind derzeit auf den eigenen Server beschränkt. [Bereitstellungsanleitung auf Englisch](DEPLOY_EN.md#272-federated-timelines)
+**2.7.2** Die Verwaltung gibt die Quellen der Chronik frei. Der Client zeigt die freigegebenen Server automatisch an. Suche in den Kontakten nach `bob1@example.com`, sende eine Freundschaftsanfrage und tausche nach der Annahme Ende-zu-Ende-verschlüsselte Textnachrichten aus. Gruppenbesitzer können Freunde von anderen Servern einladen oder einen serverübergreifenden QR-Code erstellen. Alle verwenden dieselbe bestehende Unterhaltung mit bis zu 2000 Mitgliedern. Bilder, Videos, Sprachnachrichten und Dateien werden vor dem Hochladen verschlüsselt. Sprach- und Videoanrufe sind auf Mitglieder desselben Servers beschränkt. [Bereitstellungsanleitung auf Englisch](DEPLOY_EN.md#federated-friends-and-groups)
 
 **2.6.8** Das gemeinsame Frontend nutzt Lucide-Symbole für die gegenseitige Identitätsprüfung, den Status von Gruppennachrichten, Anrufe, QR-Scans und Einstellungen. Im Chat stehen weiterhin Emojis, zuletzt verwendete Emojis und Sticker zur Verfügung.
 

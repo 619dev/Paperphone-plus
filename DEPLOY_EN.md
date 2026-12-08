@@ -124,6 +124,18 @@ Rebuild and deploy the 2.6.8 shared frontend to ship the Lucide interface icons.
 - Set `FEDERATION_DOMAIN` to this instance’s public HTTPS hostname, such as `api.example.com`. Leave it empty to disable WebFinger. Set `FEDERATION_PUBLISH_TIMELINE=true` to let authors opt individual new posts into public sharing. Existing posts retain their visibility.
 - Enable remote PaperPhonePlus hostnames under **Federated servers** in the admin dashboard. Each peer needs public HTTPS and IPv4. The client automatically displays enabled sources.
 - Before upgrading, record any sources that existed only in the previous configuration file and add them in the dashboard. Existing dashboard entries persist. Docker Compose uses environment variables for the local hostname and publishing setting.
-- Use `deploy/nginx/paperphone-plus.conf` to forward `/.well-known/webfinger` and `/federation/v1/timeline`. Users can look up accounts such as `bob1@example.com` on enabled peers. Federated friend requests and group invitations are pending.
+- Use `deploy/nginx/paperphone-plus.conf` to forward `/.well-known/webfinger` and `/federation/v1/timeline`. Users can look up accounts such as `bob1@example.com` on enabled peers. See below for federated friend and group setup.
 
 Administrators can repair missing reciprocal friendship records for every account or for one account. Repair preserves pending and blocked relationships.
+
+### Federated friends and groups
+
+Set each instance’s own `FEDERATION_DOMAIN` and enable the other instance in both admin dashboards. Each instance needs public HTTPS and IPv4 connectivity to the other. The updated Nginx configuration proxies `/federation/v1/contacts/` and `/federation/v1/groups/`.
+
+Enter the full address, such as `bob1@example.com`, in Contacts to send a friend request. A background queue delivers requests and acceptances over HTTPS and retries failures. Accepted friends can exchange end-to-end encrypted private text. Removing a friend affects the local list. Replaying an old event cannot restore the removed relationship.
+
+Group owners can invite accepted remote contacts or generate a federated QR code in the existing group’s information page. Scan or accept on the invitee’s own instance. Once the host admits the account, the group appears in the regular group list. Local and remote members share a roster of up to 2,000 accounts. Membership changes advance the existing Sender Key epoch. Remote users can read messages from their admission onward. Voice and video calls are local.
+
+New group images, videos, voice messages, and files are encrypted with per-attachment AES-GCM keys before upload, up to 64 MiB per attachment. The encrypted group message carries the key, and recipients download ciphertext over HTTPS from the sender’s server. Update the client and server on both instances.
+
+Verify WebFinger, event delivery, and group routes over HTTPS on both instances. The attachment server must allow clients to download ciphertext from `/api/files/temporary/`. Back up MySQL before the upgrade. Server startup migrates the group roster and Sender Key schema. Attachments remain subject to the uploading server’s file retention period. [Two-instance acceptance checklist](client/tests/README.md#cross-server-encrypted-group-acceptance)

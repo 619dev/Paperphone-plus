@@ -1,3 +1,4 @@
+import FederatedGroupInvites from '../components/FederatedGroupInvites'
 import { CachedImage } from '../components/CachedMedia'
 import { clearGroupSenderKeys } from '../crypto/groupCrypto'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -30,6 +31,7 @@ export default function GroupInfo() {
   const [myMuted, setMyMuted] = useState(false)
   const [showQR, setShowQR] = useState(false)
   const [inviteId, setInviteId] = useState('')
+  const [inviteQr, setInviteQr] = useState('')
   const [inviteExpiry, setInviteExpiry] = useState(7)
   const [inviteLoading, setInviteLoading] = useState(false)
   const [showInvite, setShowInvite] = useState(false)
@@ -38,6 +40,7 @@ export default function GroupInfo() {
   const friends = useStore(s => s.friends)
 
   const isOwner = group?.owner_id === user?.id
+  const remoteGroup = useStore(s => s.groups.some(g => g.id === id && !!g.host_domain))
 
   // Friends not in this group
   const friendsNotInGroup = friends.filter(f =>
@@ -75,7 +78,7 @@ export default function GroupInfo() {
       if (!current()) return
       setGroup(detail)
       refreshFriendIdentityKeys(detail.members || [])
-      const me = detail.members?.find((member: any) => member.id === user?.id)
+      const me = detail.members?.find((member: any) => member.id === (detail.self_id || user?.id))
       if (me) setMyMuted(!!me.muted)
     } catch {
       if (current()) setLoadError(true)
@@ -447,12 +450,13 @@ export default function GroupInfo() {
             <span style={{ opacity: 0.4, fontSize: 14 }}><ChevronRight size={14} /></span>
           </div>
           {/* Group QR Code */}
-          <div className="list-item" onClick={async () => {
+          {!remoteGroup && <div className="list-item" onClick={async () => {
               if (!showQR) {
                 setInviteLoading(true)
                 try {
                   const res = await post(`/api/groups/${id}/invite`, { expires_days: inviteExpiry })
                   setInviteId(res.invite_id)
+                  setInviteQr(res.qr || `paperphoneplus://invite/${res.invite_id}`)
                   setShowQR(true)
                 } catch {}
                 setInviteLoading(false)
@@ -466,7 +470,7 @@ export default function GroupInfo() {
               <div style={{ fontSize: 14, fontWeight: 500 }}>{t('group.qr_code')}</div>
             </div>
             <span style={{ opacity: 0.4, fontSize: 14 }}>{inviteLoading ? '...' : showQR ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
-          </div>
+          </div>}
 
           {/* Inline invite QR panel */}
           {showQR && inviteId && (
@@ -486,6 +490,7 @@ export default function GroupInfo() {
                       try {
                         const res = await post(`/api/groups/${id}/invite`, { expires_days: opt.days })
                         setInviteId(res.invite_id)
+                  setInviteQr(res.qr || `paperphoneplus://invite/${res.invite_id}`)
                       } catch {}
                       setInviteLoading(false)
                     }}
@@ -503,7 +508,7 @@ export default function GroupInfo() {
               </div>
 
               {/* QR code */}
-              <QRCodeCanvas data={`paperphoneplus://invite/${inviteId}`} size={200} />
+              <QRCodeCanvas data={inviteQr} size={200} />
 
               <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
                 {t('group.qr_hint')}
@@ -518,7 +523,7 @@ export default function GroupInfo() {
         <div style={{ margin: '0 16px' }}>
           <div className="section-title" style={{ padding: '8px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span><Users size={16} style={{ verticalAlign: 'middle' }} /> {t('group.members')} ({group.members?.length || 0})</span>
-            <button onClick={() => setShowInvite(true)}
+            {!remoteGroup && <button onClick={() => setShowInvite(true)}
               style={{
                 display: 'flex', alignItems: 'center', gap: 4,
                 border: 'none', background: 'var(--accent)', color: '#fff',
@@ -526,12 +531,12 @@ export default function GroupInfo() {
                 fontWeight: 600, cursor: 'pointer',
               }}>
               <UserPlus size={14} /> {t('group.invite_friends')}
-            </button>
+            </button>}
           </div>
 
           {loadError && <button className="btn btn-sm btn-secondary" onClick={() => void reload()}>{t('verify.retry')}</button>}
           {group.members?.map((m: any) => (
-            <div key={m.id} className="list-item" onClick={() => navigate(`/user/${m.id}`)}
+            <div key={m.id} className="list-item" onClick={() => { if (!m.remote_domain && !remoteGroup) navigate(`/user/${m.id}`) }}
               style={{ cursor: 'pointer', borderRadius: 12, marginBottom: 4 }}>
               <div className="avatar avatar-sm">
                 {m.avatar ? <CachedImage src={m.avatar} alt="" /> : m.nickname?.[0]?.toUpperCase()}
@@ -546,14 +551,25 @@ export default function GroupInfo() {
                     }}>{t('group.owner')}</span>
                   )}
                 </div>
-                <div className="preview" style={{ fontSize: 12 }}>@{m.username}</div>
+                <div className="preview" style={{ fontSize: 12 }}>{m.remote_domain ? m.username : `@${m.username}`}</div>
               </div>
-              <span style={{ opacity: 0.4, fontSize: 14 }}><ChevronRight size={14} /></span>
+              {isOwner && m.remote_domain ? (
+                <button type="button" className="btn btn-sm" onClick={async event => {
+                  event.stopPropagation()
+                  if (!confirm(t('group.federated_member_remove_confirm'))) return
+                  try {
+                    await del(`/api/groups/${id}/members/${m.id}`)
+                    await reload()
+                  } catch { alert(t('common.error')) }
+                }}>{t('group.remove_member')}</button>
+              ) : !m.remote_domain && !remoteGroup && <span style={{ opacity: 0.4, fontSize: 14 }}><ChevronRight size={14} /></span>}
             </div>
           ))}
         </div>
 
         <div className="divider" />
+
+        {id && isOwner && <FederatedGroupInvites key={id} groupId={id} />}
 
         {/* ── Danger zone ── */}
         <div style={{ padding: '8px 16px 32px' }}>

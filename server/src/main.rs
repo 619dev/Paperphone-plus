@@ -57,6 +57,8 @@ async fn main() {
         ws_clients: ws::server::WsClients::default(),
     });
 
+    tokio::spawn(routes::federated_contacts::deliver(state.clone()));
+
     // Permanent media and expiring chat attachments are isolated.
     let upload_path = &state.config.upload_dir;
     tokio::fs::create_dir_all(format!("{}/permanent", upload_path))
@@ -97,6 +99,8 @@ async fn main() {
         .route("/", get(routes::home::page))
         .route("/.well-known/webfinger", get(routes::federation::webfinger))
         .route("/federation/v1/timeline", get(routes::federation::export_timeline))
+        .nest("/federation/v1/contacts", routes::federated_contacts::inbound())
+        .nest("/federation/v1/groups", routes::federated_group_chat::inbound())
         // Health check
         .route("/health", get(|| async {
             axum::Json(serde_json::json!({ "status": "ok", "time": chrono::Utc::now().timestamp_millis() }))

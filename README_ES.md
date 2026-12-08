@@ -7,7 +7,7 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 
 [![Version](https://img.shields.io/badge/Versión-2.7.2-orange)](client/package.json)
 
-**2.7.2** La administración configura las fuentes de la cronología y el cliente muestra automáticamente los servidores habilitados. Busca cuentas remotas con `bob1@example.com`. Las solicitudes de amistad, las invitaciones a grupos y las llamadas siguen siendo locales. [Guía de despliegue en inglés](DEPLOY_EN.md#272-federated-timelines)
+**2.7.2** La administración habilita las fuentes de la cronología y el cliente las muestra automáticamente. Busca `bob1@example.com` en Contactos y envía una solicitud de amistad. Tras la aceptación, puedes intercambiar mensajes privados de texto con cifrado de extremo a extremo. Los propietarios pueden invitar a amistades de otros servidores o generar un código QR federado. Todos usan el chat de grupo existente y una lista compartida de hasta 2000 miembros. Las imágenes, los videos, los mensajes de voz y los archivos se cifran antes de subirlos. Las llamadas de voz y video se limitan a los miembros locales. [Guía de despliegue en inglés](DEPLOY_EN.md#federated-friends-and-groups)
 
 **2.6.8** La interfaz compartida usa iconos de Lucide para la verificación mutua de identidad, el estado de los mensajes de grupo, las llamadas, el escaneo de códigos QR y los ajustes. El chat conserva los emojis, los emojis recientes y los stickers.
 

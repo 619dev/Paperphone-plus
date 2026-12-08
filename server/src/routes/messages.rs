@@ -14,10 +14,11 @@ pub fn router() -> Router<Arc<AppState>> {
 }
 
 #[derive(Deserialize)]
-struct PaginationQuery {
-    limit: Option<i64>,
-    before: Option<String>,
-    before_seq: Option<u64>,
+pub(super) struct PaginationQuery {
+    pub(super) limit: Option<i64>,
+    pub(super) before: Option<String>,
+    pub(super) before_seq: Option<u64>,
+    pub(super) after_seq: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -136,8 +137,19 @@ async fn get_group_messages(
     Path(group_id): Path<String>,
     Query(params): Query<PaginationQuery>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    let member: Option<(u32,)> = sqlx::query_as("SELECT joined_epoch FROM group_members WHERE group_id=? AND user_id=?")
-        .bind(&group_id).bind(&auth.0.id).fetch_optional(&state.db).await
+    if let Some(remote) = super::federated_group_chat::remote_binding(&state, &auth.0.id, &group_id).await? {
+        let mut query = vec![("limit",params.limit.unwrap_or(50).clamp(1,1000).to_string())];
+        if let Some(before) = params.before_seq { query.push(("before_seq", before.to_string())); }
+        if let Some(after) = params.after_seq { query.push(("after_seq", after.to_string())); }
+        return super::federated_group_chat::forward(&state,remote,&group_id,"history",None,&query).await;
+    }
+    group_history(&state,&group_id,&auth.0.id,params).await
+}
+
+pub(super) async fn group_history(state:&AppState, group_id:&str, actor:&str, params:PaginationQuery)
+    -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    let member: Option<(u32,)> = sqlx::query_as("SELECT joined_epoch FROM group_roster WHERE group_id=? AND user_id=?")
+        .bind(&group_id).bind(actor).fetch_optional(&state.db).await
         .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":e.to_string()}))))?;
     let joined = member.ok_or_else(|| (axum::http::StatusCode::FORBIDDEN, Json(serde_json::json!({"error":"Not a group member"}))))?.0;
     let before_seq = params.before_seq.unwrap_or(u64::MAX);
@@ -154,29 +166,44 @@ async fn get_group_messages(
     .bind(&group_id)
     .execute(&state.db).await.ok();
 
-    let rows: Vec<(String, String, String, Option<String>, String, chrono::NaiveDateTime, String, Option<String>, Option<String>, Option<i64>, u64)> = if let Some(before) = &params.before {
+    let rows: Vec<(String, String, String, Option<String>, String, chrono::NaiveDateTime, String, Option<String>, Option<String>, Option<i64>, u64)> = if let Some(after) = params.after_seq {
         sqlx::query_as(
-            "SELECT m.id, m.from_id, m.ciphertext, m.header, m.msg_type, m.created_at, u.nickname, u.avatar, m.nonce, m.sender_key_version, m.server_seq
-             FROM (
-               SELECT * FROM messages
-               WHERE type = 'group' AND to_id = ? AND COALESCE(sender_key_version,0)>=? AND server_seq < ? AND created_at < ?
-               ORDER BY server_seq DESC LIMIT ?
-             ) m LEFT JOIN users u ON u.id = m.from_id
-             ORDER BY m.server_seq ASC"
-        )
-        .bind(&group_id).bind(joined).bind(before_seq).bind(before).bind(limit)
-        .fetch_all(&state.db).await.map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":e.to_string()}))))?
-    } else {
+            "SELECT m.id,m.from_id,m.ciphertext,m.header,m.msg_type,m.created_at,COALESCE(r.nickname,u.nickname,m.from_id),
+                    u.avatar,m.nonce,m.sender_key_version,m.server_seq
+             FROM messages m LEFT JOIN users u ON u.id=m.from_id
+             LEFT JOIN group_roster r ON r.group_id=m.to_id AND r.user_id=m.from_id
+             WHERE m.type='group' AND m.to_id=? AND m.server_seq>? AND COALESCE(m.sender_key_version,0)>=?
+                AND EXISTS (SELECT 1 FROM group_roster p WHERE p.group_id=m.to_id AND p.user_id=?)
+             ORDER BY m.server_seq LIMIT ?"
+        ).bind(group_id).bind(after).bind(joined).bind(actor).bind(limit).fetch_all(&state.db).await
+            .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR,Json(serde_json::json!({"error":e.to_string()}))))?
+    } else if let Some(before) = &params.before {
         sqlx::query_as(
-            "SELECT m.id, m.from_id, m.ciphertext, m.header, m.msg_type, m.created_at, u.nickname, u.avatar, m.nonce, m.sender_key_version, m.server_seq
+            "SELECT m.id, m.from_id, m.ciphertext, m.header, m.msg_type, m.created_at, COALESCE(r.nickname,u.nickname,m.from_id), u.avatar, m.nonce, m.sender_key_version, m.server_seq
              FROM (
                SELECT * FROM messages
                WHERE type = 'group' AND to_id = ? AND COALESCE(sender_key_version,0)>=? AND server_seq < ?
+                 AND EXISTS (SELECT 1 FROM group_roster p WHERE p.group_id=messages.to_id AND p.user_id=?) AND created_at < ?
                ORDER BY server_seq DESC LIMIT ?
              ) m LEFT JOIN users u ON u.id = m.from_id
+             LEFT JOIN group_roster r ON r.group_id=m.to_id AND r.user_id=m.from_id
              ORDER BY m.server_seq ASC"
         )
-        .bind(&group_id).bind(joined).bind(before_seq).bind(limit)
+        .bind(&group_id).bind(joined).bind(before_seq).bind(actor).bind(before).bind(limit)
+        .fetch_all(&state.db).await.map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":e.to_string()}))))?
+    } else {
+        sqlx::query_as(
+            "SELECT m.id, m.from_id, m.ciphertext, m.header, m.msg_type, m.created_at, COALESCE(r.nickname,u.nickname,m.from_id), u.avatar, m.nonce, m.sender_key_version, m.server_seq
+             FROM (
+               SELECT * FROM messages
+               WHERE type = 'group' AND to_id = ? AND COALESCE(sender_key_version,0)>=? AND server_seq < ?
+                 AND EXISTS (SELECT 1 FROM group_roster p WHERE p.group_id=messages.to_id AND p.user_id=?)
+               ORDER BY server_seq DESC LIMIT ?
+             ) m LEFT JOIN users u ON u.id = m.from_id
+             LEFT JOIN group_roster r ON r.group_id=m.to_id AND r.user_id=m.from_id
+             ORDER BY m.server_seq ASC"
+        )
+        .bind(&group_id).bind(joined).bind(before_seq).bind(actor).bind(limit)
         .fetch_all(&state.db).await.map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":e.to_string()}))))?
     };
 

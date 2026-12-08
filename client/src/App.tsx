@@ -9,6 +9,7 @@ import { applyNativeProxy } from './api/proxy-bridge'
 import Login from './pages/Login'
 import Chats from './pages/Chats'
 import Chat from './pages/Chat'
+import FederatedChat from './pages/FederatedChat'
 import Contacts from './pages/Contacts'
 import Discover from './pages/Discover'
 import Profile from './pages/Profile'
@@ -88,6 +89,7 @@ function ProtectedLayout() {
         <Routes>
           <Route path="/chats" element={<Chats />} />
           <Route path="/chat/:id" element={<Chat />} />
+          <Route path="/federated-chat/:domain/:requestId" element={<FederatedChat />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/discover" element={<Discover />} />
           <Route path="/profile" element={<Profile />} />

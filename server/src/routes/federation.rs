@@ -87,18 +87,22 @@ pub async fn webfinger(
     if host != domain || username.is_empty() {
         return Err(StatusCode::NOT_FOUND);
     }
-    let row: Option<(String, String)> =
-        sqlx::query_as("SELECT id, username FROM users WHERE username = ?")
+    let row: Option<(String, String, String, String)> =
+        sqlx::query_as("SELECT id, username, ik_pub, kem_pub FROM users WHERE username = ?")
             .bind(username)
             .fetch_optional(&state.db)
             .await
             .map_err(database_error)?;
-    let (id, username) = row.ok_or(StatusCode::NOT_FOUND)?;
+    let (id, username, ik, signing_key) = row.ok_or(StatusCode::NOT_FOUND)?;
     Ok((
         [(header::CONTENT_TYPE, "application/jrd+json")],
         Json(json!({
             "subject": format!("acct:{username}@{domain}"),
-            "properties": { "https://paperphoneplus.org/ns/user-id": id }
+            "properties": {
+                "https://paperphoneplus.org/ns/user-id": id,
+                "https://paperphoneplus.org/ns/identity-key": ik,
+                "https://paperphoneplus.org/ns/signing-key": signing_key
+            }
         })),
     ))
 }
@@ -189,7 +193,7 @@ pub async fn sources(State(state): State<Arc<AppState>>, _user: AuthUser) -> Api
         .filter_map(|(host, enabled)| enabled.then_some(host))
         .collect::<Vec<_>>();
     Ok(Json(
-        json!({"servers": hosts, "publish_timeline": state.federation.publish_timeline}),
+        json!({"servers": hosts, "publish_timeline": state.federation.publish_timeline, "group_chat": state.federation.domain.is_some()}),
     ))
 }
 
@@ -292,10 +296,12 @@ pub async fn discover_user(
         "username": username,
         "nickname": username,
         "remote_domain": host,
+        "ik_pub": account.properties.get("https://paperphoneplus.org/ns/identity-key"),
+        "kem_pub": account.properties.get("https://paperphoneplus.org/ns/signing-key"),
     })))
 }
 
-async fn peer_client(host: &str) -> Result<reqwest::Client, StatusCode> {
+pub(super) async fn peer_client(host: &str) -> Result<reqwest::Client, StatusCode> {
     // Pin the connection to a validated public IPv4 address and keep HTTPS
     // certificate verification tied to the configured DNS name.
     let target = tokio::time::timeout(Duration::from_secs(4), tokio::net::lookup_host((host, 443)))
@@ -313,7 +319,7 @@ async fn peer_client(host: &str) -> Result<reqwest::Client, StatusCode> {
         .map_err(|_| StatusCode::BAD_GATEWAY)
 }
 
-async fn peer_json<D: serde::de::DeserializeOwned>(
+pub(super) async fn peer_json<D: serde::de::DeserializeOwned>(
     request: reqwest::RequestBuilder,
     limit: usize,
 ) -> Result<Option<D>, StatusCode> {
@@ -375,7 +381,7 @@ fn public_ipv4(ip: Ipv4Addr) -> bool {
     }
 }
 
-fn database_error(error: sqlx::Error) -> StatusCode {
+pub(super) fn database_error(error: sqlx::Error) -> StatusCode {
     tracing::error!(%error, "Federation database operation failed");
     StatusCode::INTERNAL_SERVER_ERROR
 }

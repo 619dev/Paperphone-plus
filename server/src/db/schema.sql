@@ -439,3 +439,93 @@ CREATE TABLE IF NOT EXISTS federation_timeline_servers (
 
 ALTER TABLE timeline_posts ADD COLUMN federate TINYINT(1) NOT NULL DEFAULT 0;
 ALTER TABLE timeline_posts ADD INDEX idx_timeline_federation (federate, id);
+
+CREATE TABLE IF NOT EXISTS federated_contacts (
+  request_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  local_id VARCHAR(36) NOT NULL,
+  peer_domain VARCHAR(253) CHARACTER SET ascii NOT NULL,
+  peer_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  peer_username VARCHAR(64) NOT NULL,
+  direction ENUM('incoming','outgoing') NOT NULL,
+  status ENUM('pending','accepted','deleted') NOT NULL DEFAULT 'pending',
+  message VARCHAR(512),
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (peer_domain, request_id),
+  INDEX idx_federated_contact_pair (local_id, peer_domain, peer_id, status),
+  FOREIGN KEY (local_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS federated_contact_outbox (
+  proof CHAR(64) CHARACTER SET ascii NOT NULL PRIMARY KEY,
+  request_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  local_id VARCHAR(36) NOT NULL,
+  peer_domain VARCHAR(253) CHARACTER SET ascii NOT NULL,
+  payload TEXT NOT NULL,
+  next_attempt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  delivered BOOLEAN NOT NULL DEFAULT FALSE,
+  INDEX idx_federated_outbox_retry (delivered, next_attempt),
+  INDEX idx_federated_outbox_contact (peer_domain, request_id),
+  FOREIGN KEY (local_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS federated_private_messages (
+  seq BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id CHAR(36) CHARACTER SET ascii NOT NULL,
+  local_id VARCHAR(36) NOT NULL,
+  peer_domain VARCHAR(253) CHARACTER SET ascii NOT NULL,
+  peer_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  outgoing BOOLEAN NOT NULL,
+  ciphertext TEXT NOT NULL,
+  header TEXT NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uk_federated_message (local_id, peer_domain, peer_id, outgoing, id),
+  INDEX idx_federated_private_history (local_id, peer_domain, peer_id, seq),
+  FOREIGN KEY (local_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS federated_group_invites (
+  host_domain VARCHAR(253) CHARACTER SET ascii NOT NULL,
+  invite_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  group_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  group_name VARCHAR(128) NOT NULL,
+  local_id VARCHAR(36) NOT NULL,
+  peer_domain VARCHAR(253) CHARACTER SET ascii NOT NULL,
+  peer_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  peer_username VARCHAR(64) NOT NULL,
+  contact_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  direction ENUM('incoming','outgoing') NOT NULL,
+  status ENUM('pending','accepted','cancelled') NOT NULL DEFAULT 'pending',
+  expires_at BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (host_domain, invite_id),
+  INDEX idx_federated_invite_user (local_id, direction, status),
+  INDEX idx_federated_invite_room (group_id, local_id, direction, status),
+  FOREIGN KEY (local_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE federated_group_invites ADD COLUMN access_key CHAR(64) CHARACTER SET ascii DEFAULT NULL;
+ALTER TABLE federated_group_invites ADD COLUMN peer_ik VARCHAR(128) DEFAULT NULL;
+ALTER TABLE federated_group_invites ADD COLUMN peer_sign VARCHAR(128) DEFAULT NULL;
+ALTER TABLE federated_group_invites ADD COLUMN joined_epoch INT UNSIGNED DEFAULT NULL;
+ALTER TABLE federated_group_invites ADD INDEX idx_federated_room_access (group_id, access_key);
+
+CREATE OR REPLACE VIEW group_roster AS
+SELECT m.group_id, m.user_id, m.role, m.muted, m.joined_epoch,
+       u.username, u.nickname, u.avatar, u.ik_pub, u.kem_pub, NULL AS remote_domain
+FROM group_members m JOIN users u ON u.id=m.user_id
+UNION ALL
+SELECT CONVERT(i.group_id USING utf8mb4), CONVERT(i.invite_id USING utf8mb4),
+       'member', 0, i.joined_epoch, CONCAT(i.peer_username,'@',i.peer_domain),
+       CONCAT(i.peer_username,'@',i.peer_domain), NULL, i.peer_ik, i.peer_sign,
+       CONVERT(i.peer_domain USING utf8mb4)
+FROM federated_group_invites i
+WHERE i.direction='outgoing' AND i.status='accepted' AND i.joined_epoch IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS federated_group_qr_receipts (
+  peer_domain VARCHAR(253) CHARACTER SET ascii NOT NULL,
+  peer_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  request_id CHAR(36) CHARACTER SET ascii NOT NULL,
+  group_id VARCHAR(36) NOT NULL,
+  PRIMARY KEY (peer_domain, peer_id, request_id),
+  FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

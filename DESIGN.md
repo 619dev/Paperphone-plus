@@ -272,4 +272,12 @@ Use Lucide React icons for interface controls, category tabs, and status indicat
 
 Keep the existing timeline grid and post detail view. Give each subscribed server its own domain-labelled tab and pagination. The local server retrieves posts directly from administrator-enabled sources. Render named authors as `username@domain` and keep author identity out of anonymous exports. A server can enable public publishing, with each author choosing visibility separately for each new post.
 
-Extend the administration dashboard with local user and group directories, source controls, and friendship repair for either all users or one selected account. Repair adds missing reciprocal records while preserving pending and blocked relationships. The eight client and dashboard locales cover the new controls. Private social features and calls continue to operate within one instance.
+Extend the administration dashboard with local user and group directories, source controls, and friendship repair for either all users or one selected account. Repair adds missing reciprocal records while preserving pending and blocked relationships. The eight client and dashboard locales cover the new controls. Calls continue to operate within one instance. The 2.7.2 design below covers federated contacts and groups.
+
+## 2.7.2 federated contacts and native groups
+
+Use the regular Contacts and group conversation screens. Locate accounts by `username@domain`, exchange friend requests through the two instances’ HTTPS event queues, and display remote actors by their full handles. A deletion record makes older contact events idempotent.
+
+Invitations and owner-generated QR codes converge on the hosting server’s admission path. The host maintains one logical roster of at most 2,000 members, including local accounts and scoped remote group identities. The existing group conversation stores one signed Sender Key ciphertext per message. Membership changes advance the epoch. A client publishes per-recipient encrypted key distributions when it next sends. History and key retrieval enforce the member’s admission epoch. LiveKit eligibility uses only local group membership.
+
+New group media is encrypted before upload. The encrypted Sender Key message carries the file key and descriptor. The receiving client downloads the ciphertext from the uploading instance and decrypts in memory. A cross-server private chat supports text. Keep timeline sources managed by the admin dashboard.

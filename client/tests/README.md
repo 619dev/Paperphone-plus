@@ -172,3 +172,14 @@ Check that an account with enabled two-factor authentication can reset its passw
 - Publish local, public named, and public anonymous posts on the source. In the reader, select the source’s timeline tab. Check that the named post shows `username@domain`, the anonymous post shows no author, and the local post is absent. Open post details and verify media and read-only controls. Load another page, delete a public post at the source, and reopen the tab to verify the updated feed.
 - In the admin dashboard, check registration dates, group totals, group names and member counts. With an isolated database, seed an accepted friendship with a missing reciprocal row and confirm it survives a restart in that state. Try both the single-user and all-user repair controls, including repeated runs. Verify pending and blocked relationships are preserved and ordinary user credentials cannot perform repair.
 - Switch the client and admin dashboard through Chinese, English, German, Spanish, French, Japanese, Korean and Russian. Check the timeline controls, source controls, directory labels and repair messages.
+
+## Cross-server encrypted group acceptance
+
+Use two HTTPS instances with their public domains configured and enabled in both admin dashboards.
+
+1. Invite a cross-server friend to an existing group and scan the group owner’s QR code with another remote account. Confirm both accounts see the same group and member list, with no history from before their admission.
+2. Send text, an image, video, voice message, and file in both directions. Confirm uploads contain ciphertext and that a recipient can open or save each attachment.
+3. Remove the remote account and confirm it loses access, stale Sender Key messages are rejected, and remaining members can post in the new epoch.
+4. Check local voice and video, then verify remote users cannot obtain a group call token. Seed a mixed roster of 2,000 members, publish all 2,000 key distributions for one sender, send a group message and verify admission of member 2,001 fails.
+
+The automated MySQL suite seeds 1,999 local members and one remote member. It checks a full 2,000-recipient Sender Key distribution, one stored group ciphertext, local WebSocket fan-out, remote history access, and rejection of member 2,001. Run `npm run test:attachments` from `client` to check upload encryption, credential-free HTTPS fetch, and tamper rejection. Complete the two-instance checklist separately to validate the public HTTPS and Nginx deployment.

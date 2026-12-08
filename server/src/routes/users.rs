@@ -446,6 +446,10 @@ async fn remove_account(state: &AppState, uid: &str, inactive_only: bool) -> Res
 
     sqlx::query("DELETE FROM `groups` WHERE owner_id = ?")
         .bind(uid).execute(&mut *tx).await.map_err(account_db_error)?;
+    sqlx::query("DELETE FROM group_sender_key_distributions WHERE from_id=? OR to_id=?")
+        .bind(uid).bind(uid).execute(&mut *tx).await.map_err(account_db_error)?;
+    sqlx::query("DELETE FROM group_sender_keys WHERE user_id=?")
+        .bind(uid).execute(&mut *tx).await.map_err(account_db_error)?;
     sqlx::query("DELETE FROM users WHERE id = ?")
         .bind(uid).execute(&mut *tx).await.map_err(account_db_error)?;
     tx.commit().await.map_err(account_db_error)?;

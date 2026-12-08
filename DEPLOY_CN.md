@@ -124,6 +124,18 @@ docker compose logs -f server
 - 在服务端环境中设置 `FEDERATION_DOMAIN`，填写本实例的公开 HTTPS 域名，例如 `api.example.com`。置空会关闭 WebFinger。设置 `FEDERATION_PUBLISH_TIMELINE=true` 后，发帖人可以逐条公开新帖。已有帖子保留原有可见范围。
 - 在管理后台的「跨服服务器」中启用远端 PaperPhonePlus 域名。远端需要公开 HTTPS 和 IPv4。客户端自动显示后台启用的来源。
 - 升级前记录旧文件里的来源，并在后台录入。数据库已有的后台来源会保留。Docker Compose 使用环境变量提供本服域名和发布开关。
-- 使用 `deploy/nginx/paperphone-plus.conf` 转发 `/.well-known/webfinger` 和 `/federation/v1/timeline`。启用的远端服务器支持按 `bob1@example.com` 查询账号。跨服好友申请和群聊成员邀请仍待接入。
+- 使用 `deploy/nginx/paperphone-plus.conf` 转发 `/.well-known/webfinger` 和 `/federation/v1/timeline`。启用的远端服务器支持按 `bob1@example.com` 查询账号。跨服好友和群聊的部署步骤见下文。
 
 进入管理后台可以修复缺失的反向好友关系，也可以指定账号。修复会跳过待确认和已拉黑的关系。
+
+### 跨服好友与群聊
+
+两台服务器分别配置自己的 `FEDERATION_DOMAIN`，并在各自管理后台启用对方域名。双方须能通过公开 HTTPS 和 IPv4 直连。部署新版 Nginx 配置后，跨服请求使用 `/federation/v1/contacts/` 和 `/federation/v1/groups/`。
+
+在「通讯录」输入完整地址（例如 `bob1@example.com`）并发送好友申请。两台服务器通过后台队列投递申请和确认，失败后重试。跨服好友接受后可以使用端到端加密的文字私聊。移除好友只更改本地列表，重复到达的旧事件不会恢复已删除的关系。
+
+群主可以邀请已确认的跨服好友，也可以在原群的群资料页生成跨服二维码。接收者在自己的实例接受邀请或扫码。群归属服确认后，群聊会出现在原有群聊列表中。本服和外服成员共用同一个群成员名单，最多 2000 人。客户端在成员变更后使用新版本的 Sender Key，外服成员只能读取加入后的消息。音视频通话仅限本服成员。
+
+新发送的群图片、视频、语音消息和文件在上传前使用独立的 AES-GCM 密钥加密，单文件上限 64 MiB。附件的密钥在加密群消息中分发，收件客户端通过发送者服务器的 HTTPS 文件地址取回密文。两台实例均需同步更新客户端和服务端。
+
+在两台服务器分别确认 WebFinger、跨服投递和群聊路由能通过 HTTPS 访问。附件所在实例必须允许客户端从 `/api/files/temporary/` 下载密文。升级时备份 MySQL，由服务端启动流程更新群成员查询和 Sender Key 数据结构。跨服附件仍受上传服务器的文件保留期限制。 [双机验收步骤](client/tests/README.md#cross-server-encrypted-group-acceptance)

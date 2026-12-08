@@ -290,89 +290,22 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
 
         // ── GROUP MESSAGE ────────────────────────────────────────
         if msg_type == "message" && parsed.get("group_id").is_some() {
-            let group_id = parsed["group_id"].as_str().unwrap_or("");
-            let client_msg_id = parsed.get("client_msg_id").and_then(|v|v.as_str());
-            let mut msg_id = Uuid::new_v4().to_string();
-            let msg_sub_type = parsed.get("msg_type").and_then(|v| v.as_str()).unwrap_or("text");
-            let ciphertext = parsed.get("ciphertext").and_then(|v| v.as_str()).unwrap_or("");
-            let header = parsed.get("header").and_then(|v| v.as_str());
-            let nonce = parsed.get("nonce").and_then(|v| v.as_str());
-            let sender_key_version = parsed.get("sender_key_version").and_then(|v| v.as_u64());
-            let ts = chrono::Utc::now().timestamp_millis();
-
-            // A group-row lock serializes send/upload against membership revocation.
-            let mut transaction = match state.db.begin().await { Ok(tx)=>tx, Err(_)=>continue };
-            let group: Option<(u32,)> = sqlx::query_as("SELECT key_epoch FROM `groups` WHERE id=? FOR UPDATE")
-                .bind(group_id).fetch_optional(&mut *transaction).await.ok().flatten();
-            let membership: Option<(String,)> = sqlx::query_as("SELECT user_id FROM group_members WHERE group_id=? AND user_id=?")
-                .bind(group_id).bind(&uid).fetch_optional(&mut *transaction).await.ok().flatten();
-            let published: Option<(u32,)> = sqlx::query_as("SELECT key_version FROM group_sender_keys WHERE group_id=? AND user_id=?")
-                .bind(group_id).bind(&uid).fetch_optional(&mut *transaction).await.ok().flatten();
-            // A lost ACK may be retried after rotation. Acknowledge an exact
-            // committed duplicate without publishing it again in the new epoch.
-            if let Some(client_id) = client_msg_id {
-                let existing: Option<(String,u64,String,Option<String>,String,Option<String>,Option<i64>)> = sqlx::query_as(
-                    "SELECT id,server_seq,ciphertext,header,msg_type,nonce,sender_key_version FROM messages WHERE from_id=? AND to_id=? AND type='group' AND client_msg_id=?")
-                    .bind(&uid).bind(group_id).bind(client_id).fetch_optional(&mut *transaction).await.ok().flatten();
-                if let Some((existing_id,seq,ct,hdr,kind,iv,version)) = existing {
-                    if ct==ciphertext && hdr.as_deref()==header && kind==msg_sub_type && iv.as_deref()==nonce && version.map(|v|v as u64)==sender_key_version {
-                        let _ = tx.send(serde_json::json!({"type":"ack","msg_id":existing_id,"client_msg_id":client_id,"server_seq":seq}).to_string());
-                    } else {
-                        let _ = tx.send(serde_json::json!({"type":"message_failed","code":"client_message_conflict","client_msg_id":client_id,"group_id":group_id}).to_string());
-                    }
-                    continue;
-                }
-            }
-            let epoch = group.map(|g| g.0);
-            let signed: Option<serde_json::Value> = header.and_then(|h|h.strip_prefix("ppg1.")).and_then(|h|serde_json::from_str(h).ok());
-            let context_ok = signed.as_ref().is_some_and(|value| {
-                let meta = &value["meta"];
-                meta["group"].as_str()==Some(group_id) && meta["from"].as_str()==Some(uid.as_str())
-                    && meta["epoch"].as_u64()==sender_key_version && meta["id"].as_str()==client_msg_id
-                    && meta["type"].as_str()==Some(msg_sub_type) && meta["nonce"].as_str()==nonce
-                    && value["signature"].as_str().is_some_and(|s| !s.is_empty())
-            });
-            let error = if membership.is_none() { Some("not_group_member") }
-                else if sender_key_version != epoch.map(u64::from) || published.map(|p|p.0) != epoch { Some("group_epoch_expired") }
-                else if !context_ok || nonce.is_none() || client_msg_id.is_none() { Some("group_signature_required") }
-                else { None };
-            if let Some(code) = error {
-                let _ = tx.send(serde_json::json!({"type":"message_failed","code":code,"client_msg_id":client_msg_id,"group_id":group_id,"key_epoch":epoch}).to_string());
-                continue;
-            }
-            let sender: Option<(String, Option<String>)> = sqlx::query_as("SELECT nickname,avatar FROM users WHERE id=?")
-                .bind(&uid).fetch_optional(&mut *transaction).await.ok().flatten();
-            let (nick, avatar) = sender.unwrap_or((String::new(), None));
-            if sqlx::query("SELECT id FROM message_sync_barrier WHERE id=1 FOR UPDATE").fetch_one(&mut *transaction).await.is_err() { continue; }
-            let insert = sqlx::query(
-                "INSERT INTO messages (id,type,from_id,to_id,ciphertext,header,msg_type,nonce,sender_key_version,client_msg_id) VALUES (?,'group',?,?,?,?,?,?,?,?)")
-                .bind(&msg_id).bind(&uid).bind(group_id).bind(ciphertext).bind(header).bind(msg_sub_type)
-                .bind(nonce).bind(sender_key_version.map(|v|v as i64)).bind(client_msg_id).execute(&mut *transaction).await;
-            let (server_seq,is_new) = match insert {
-                Ok(result)=>(result.last_insert_id(),true),
-                Err(_) if client_msg_id.is_some()=>{
-                    let existing: Option<(String,u64)> = sqlx::query_as("SELECT id,server_seq FROM messages WHERE from_id=? AND client_msg_id=? AND to_id=? AND type='group'")
-                        .bind(&uid).bind(client_msg_id).bind(group_id).fetch_optional(&mut *transaction).await.ok().flatten();
-                    if let Some((id,seq))=existing { msg_id=id; (seq,false) } else { continue; }
-                }
-                Err(_)=>continue,
+            let group = parsed["group_id"].as_str().unwrap_or("");
+            let client_id = parsed["client_msg_id"].as_str();
+            let result = match serde_json::from_value(parsed.clone()) {
+                Ok(body) => crate::routes::federated_group_chat::store_group_message(&state, group, &uid, body).await,
+                Err(_) => Err((axum::http::StatusCode::BAD_REQUEST, axum::Json(serde_json::json!({"code":"group_signature_required"})))),
             };
-            let members: Vec<(String,i8)> = match sqlx::query_as("SELECT user_id,muted FROM group_members WHERE group_id=?")
-                .bind(group_id).fetch_all(&mut *transaction).await { Ok(rows)=>rows, Err(_)=>continue };
-            if transaction.commit().await.is_err() { continue; }
-            let envelope = serde_json::json!({
-                "type":"message","id":msg_id,"server_seq":server_seq,"from":uid,"client_msg_id":client_msg_id,
-                "from_nickname":nick,"from_avatar":avatar,"group_id":group_id,
-                "msg_type":msg_sub_type,"ciphertext":ciphertext,"header":header,"ts":ts,
-                "nonce":nonce,"sender_key_version":sender_key_version
-            });
-            for (member_id,muted) in &members {
-                if is_new && member_id != &uid {
-                    state.ws_clients.send_to_user(member_id,envelope.clone());
-                    if !has_fresh_heartbeat(&state, member_id).await && *muted == 0 { push_offline_message(&state,&uid,member_id).await; }
+            let response = match result {
+                Ok(axum::Json(mut value)) => { value["type"] = serde_json::json!("ack"); value }
+                Err((_,axum::Json(mut value))) => {
+                    value["type"] = serde_json::json!("message_failed");
+                    value["client_msg_id"] = serde_json::json!(client_id);
+                    value["group_id"] = serde_json::json!(group);
+                    value
                 }
-            }
-            let _ = tx.send(serde_json::json!({"type":"ack","msg_id":msg_id,"client_msg_id":client_msg_id,"server_seq":server_seq,"ts":ts}).to_string());
+            };
+            let _ = tx.send(response.to_string());
         }
 
         // ── TYPING ───────────────────────────────────────────────
@@ -600,8 +533,37 @@ async fn flush_offline_messages(state: &Arc<AppState>, user_id: &str, tx: &mpsc:
 
 /// Check if user has sent a heartbeat recently (within last 60s).
 /// Returns false if heartbeat expired (app backgrounded/suspended) or Redis unavailable.
-async fn has_fresh_heartbeat(state: &Arc<AppState>, user_id: &str) -> bool {
-    if let Ok(mut conn) = state.redis.get().await {
+pub(crate) fn queue_group_pushes(state:&AppState, sender:&str, recipients:Vec<String>) {
+    use futures::StreamExt;
+    let db = state.db.clone();
+    let config = state.config.clone();
+    let redis = state.redis.clone();
+    let sender = sender.to_owned();
+    tokio::spawn(async move {
+        let nickname: Option<String> = sqlx::query_scalar("SELECT COALESCE(NULLIF(nickname,''),username) FROM users WHERE id=?")
+            .bind(&sender).fetch_optional(&db).await.ok().flatten();
+        let title = nickname.as_deref().unwrap_or("Someone");
+        futures::stream::iter(recipients).for_each_concurrent(16, |recipient| {
+            let db=&db;
+            let config=&config;
+            let redis=&redis;
+            async move {
+                if fresh_heartbeat(redis,&recipient).await { return; }
+                crate::services::bark::push_to_user(db,config,&recipient,title,"sent you a message").await;
+                crate::services::fcm::push_to_user(db,config,&recipient,title,"sent you a message").await;
+                crate::services::ntfy::push_to_user(db,config,&recipient,title,"sent you a message").await;
+                crate::services::apns::push_to_user(db,config,&recipient,title,"sent you a message").await;
+            }
+        }).await;
+    });
+}
+
+async fn has_fresh_heartbeat(state: &AppState, user_id: &str) -> bool {
+    fresh_heartbeat(&state.redis,user_id).await
+}
+
+async fn fresh_heartbeat(redis: &deadpool_redis::Pool, user_id: &str) -> bool {
+    if let Ok(mut conn) = redis.get().await {
         let result: Result<Option<String>, _> = deadpool_redis::redis::cmd("GET")
             .arg(format!("heartbeat:{}", user_id))
             .query_async(&mut *conn).await;
@@ -610,7 +572,7 @@ async fn has_fresh_heartbeat(state: &Arc<AppState>, user_id: &str) -> bool {
     false
 }
 
-async fn push_offline_message(state: &Arc<AppState>, sender_id: &str, recipient_id: &str) {
+pub(crate) async fn push_offline_message(state: &AppState, sender_id: &str, recipient_id: &str) {
     let sender: Option<(String, String)> = sqlx::query_as(
         "SELECT nickname, username FROM users WHERE id = ?"
     ).bind(sender_id).fetch_optional(&state.db).await.ok().flatten();

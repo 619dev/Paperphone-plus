@@ -17,7 +17,7 @@ async function run() {
   global.__members = ['a','b','c']
   global.__state = { user: { id: 'a' } }
   global.__get = async url => {
-    if (url.startsWith('/api/users/')) return __people[url.split('/').pop()]
+    if (url.startsWith('/api/users/') || url.includes('/identities/')) return __people[url.split('/').pop()]
     if (!__members.includes(__state.user.id)) throw new Error('Not a group member')
     if (url.endsWith('/sender-keys')) return { key_epoch:__epoch, keys: __distributions.filter(d => d.to_id === __state.user.id) }
     return { id:'g', key_epoch: __epoch, members: __members.map(id => ({id, ...__people[id]})) }
@@ -148,6 +148,18 @@ async function run() {
   assert.equal((await api.decryptGroupMessage(oldMessage, true)).decrypted, oldText)
   await api.unlockPresentationCrypto('test-password')
   assert.equal((await api.decryptGroupMessage(oldMessage, true)).decrypted, 'historical text with appearance encryption')
+  await use('a')
+  __epoch = 3
+  __distributions = []
+  __members = ['a', ...Array.from({ length: 1999 }, (_, index) => `scale-${index}`)]
+  for (const id of __members.slice(1)) {
+    const identity = await api.generateKeyPair()
+    __people[id] = { ik_pub: identity.publicKey, kem_pub: __people.b.kem_pub }
+  }
+  const scaleMessage = await api.encryptGroupMessage('scale', 'one encrypted body', 'text', crypto.randomUUID())
+  assert.equal(scaleMessage.sender_key_version, 3)
+  assert.equal(__distributions.filter(row => row.from_id === 'a' && row.key_version === 3).length, 2000)
+  assert.equal(typeof scaleMessage.ciphertext, 'string')
   console.log('PASS: group signatures/context tampering, no text appearance verification, signed distribution, legacy text appearance, concurrent publication, full rotation, departed member exclusion, multi-epoch offline history and account isolation')
 }
 run().catch(error=>{console.error(error);process.exitCode=1})
