@@ -418,6 +418,7 @@ CREATE TABLE IF NOT EXISTS bark_subscriptions (
 ALTER TABLE users ADD COLUMN inactivity_months TINYINT UNSIGNED NOT NULL DEFAULT 12
   CHECK (inactivity_months IN (3, 6, 12, 24, 36));
 ALTER TABLE users ADD COLUMN last_login_at DATETIME DEFAULT NULL;
+ALTER TABLE users ADD COLUMN last_online_at DATETIME DEFAULT NULL;
 
 -- Use historical activity as the initial reference when a login timestamp was not recorded.
 UPDATE users u

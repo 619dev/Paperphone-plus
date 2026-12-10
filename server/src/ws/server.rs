@@ -165,7 +165,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                     state.ws_clients.register(&claims.id, conn_id, tx.clone(), session_id.as_deref());
 
                     // Mark online
-                    sqlx::query("UPDATE users SET is_online = 1, last_seen = NOW() WHERE id = ?")
+                    sqlx::query("UPDATE users SET is_online = 1, last_seen = NOW(), last_online_at = UTC_TIMESTAMP() WHERE id = ?")
                         .bind(&claims.id).execute(&state.db).await.ok();
 
                     // Set Redis online

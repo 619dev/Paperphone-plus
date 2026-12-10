@@ -91,6 +91,9 @@ async fn signed_group_revocation_and_catch_up() {
     let server=tokio::spawn(async move { axum::serve(listener,serve_app).await.unwrap(); });
     let mut a=connect(address,"a").await;
     let mut b=connect(address,"b").await;
+    let last_online: Option<chrono::NaiveDateTime> = sqlx::query_scalar("SELECT last_online_at FROM users WHERE id='b'")
+        .fetch_one(&db).await.unwrap();
+    assert!(last_online.is_some(), "authenticated WebSocket records the last online time");
     let first=group_message(group,"b",1);
     b.send(Message::Text(first.to_string().into())).await.unwrap();
     event(&mut b,"ack").await;

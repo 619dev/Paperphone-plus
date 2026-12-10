@@ -145,8 +145,8 @@ async fn directory(
 ) -> Result<Json<serde_json::Value>, AdminError> {
     require_admin!(headers, state);
     let offset = page.offset.unwrap_or_default();
-    let users: Vec<(String, String, chrono::NaiveDateTime)> = sqlx::query_as(
-        "SELECT id, username, created_at FROM users ORDER BY created_at DESC, id LIMIT 50 OFFSET ?"
+    let users: Vec<(String, String, chrono::NaiveDateTime, Option<chrono::NaiveDateTime>)> = sqlx::query_as(
+        "SELECT id, username, created_at, last_online_at FROM users ORDER BY created_at DESC, id LIMIT 50 OFFSET ?"
     ).bind(offset).fetch_all(&state.db).await.map_err(admin_database_error)?;
     let groups: Vec<(String, i64)> = sqlx::query_as(
         "SELECT g.name, COUNT(m.user_id) FROM `groups` g LEFT JOIN group_roster m ON m.group_id = g.id
@@ -155,8 +155,9 @@ async fn directory(
     let (group_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM `groups`")
         .fetch_one(&state.db).await.map_err(admin_database_error)?;
     Ok(Json(serde_json::json!({
-        "users": users.iter().map(|(id, username, created)| serde_json::json!({
-            "id": id, "username": username, "created_at": created.and_utc().timestamp_millis()
+        "users": users.iter().map(|(id, username, created, last_online)| serde_json::json!({
+            "id": id, "username": username, "created_at": created.and_utc().timestamp_millis(),
+            "last_online_at": last_online.map(|time| time.and_utc().timestamp_millis())
         })).collect::<Vec<_>>(),
         "groups": groups.iter().map(|(name, count)| serde_json::json!({
             "name": name, "member_count": count

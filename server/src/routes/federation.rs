@@ -566,6 +566,8 @@ mod tests {
         )
         .await;
         let administrator = login["token"].as_str().unwrap();
+        sqlx::query("UPDATE users SET last_online_at='2026-12-10 01:02:03' WHERE id='a'")
+            .execute(&db).await.unwrap();
         let (status, directory) = call(
             &app,
             "GET",
@@ -576,6 +578,13 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(directory["users"].as_array().unwrap().len(), 3);
+        let users = directory["users"].as_array().unwrap();
+        let alice = users.iter().find(|user| user["id"] == "a").unwrap();
+        let bob = users.iter().find(|user| user["id"] == "b").unwrap();
+        let online = chrono::DateTime::parse_from_rfc3339("2026-12-10T01:02:03Z").unwrap();
+        assert_eq!(alice["last_online_at"], online.timestamp_millis());
+        assert_eq!(bob["last_online_at"], Value::Null);
+
         let (_, repaired) = call(
             &app,
             "POST",
