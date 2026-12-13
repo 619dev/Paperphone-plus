@@ -301,3 +301,7 @@ The visibility action updates the `timeline_posts.federate` flag for existing lo
 Each new draft starts with federation selected. The shared client displays the checkbox and submits the selected visibility only when the server reports federation publishing enabled. The user can clear the checkbox for that draft.
 
 Profile reads the text appearance state on entry and listens for the existing presentation state event to update the reminder after lock or unlock. Dismissal lasts for the current Profile visit. The opt-out is stored locally under the account ID. The footer reads the client package version.
+
+## 2.8.0 video cover selection
+
+The admin scan accepts legacy upload URLs and absolute URLs that resolve to validated local upload keys, without fetching the URL host. It checks local covers even when the video file is missing. Replacements and clearing use the same compare-and-set update. A confirmed black cover is detached if no replacement can be generated. The client inspects decoded frames on a canvas, tries randomized timestamps followed by a bounded sweep, and uploads only a usable JPEG.

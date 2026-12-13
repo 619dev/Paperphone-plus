@@ -4,6 +4,13 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## 2.8.0 (2026-12-14)
+
+- Rescan existing timeline video covers, support legacy local URLs, and remove confirmed black covers when no usable replacement is found.
+- Use non-black cover selection for new Timeline and Moments video uploads. Publish without a cover when the search finds no usable frame.
+- 重扫已有视频封面，兼容旧上传地址。确认封面黑屏且找不到替代画面时清除封面引用。
+- 时间线和朋友圈上传视频时筛掉黑屏。找不到可用画面时保留视频并使用无封面占位图。
+
 ## Server / 服务端 2.7.9 (2026-12-14)
 
 - Repair missing and black timeline video covers. Sample later frames at random and fall back to a time-limited sequential scan.

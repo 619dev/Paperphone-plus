@@ -201,3 +201,7 @@ With federation publishing enabled on the test server, confirm both visibility a
 With server federation publishing enabled, open a timeline draft and verify the federation checkbox starts checked. Clear it and publish locally, then open a new draft and verify it starts checked again. With federation publishing disabled, verify the checkbox is hidden and the post stays local.
 
 With text appearance enabled and locked, enter Profile and check the red outline around Message privacy, the reminder copy, the close button and the opt-out checkbox. Close the reminder and re-enter Profile to verify it returns. Check the opt-out and verify it stays hidden after reloading with the same account. An unlocked or disabled text appearance setting should leave the reminder hidden. Verify the footer shows `PaperPhonePlus v2.7.8` and the reminder text is translated in all eight languages.
+
+## 2.8.0 video cover acceptance
+
+Run the MySQL timeline maintenance integration test with a black JPEG at an absolute legacy upload URL, a black intro followed by a visible scene, and a completely black video with an existing black JPEG. The first two cases must receive a non-black cover where a usable frame exists. The completely black video must lose its cover reference. Repeat the admin action and verify no valid cover changes. In both browser composers, select a video with a black intro and verify a later frame is uploaded. A completely black video should display the localized message and publish with no thumbnail. Verify the Profile footer is 2.8.0.

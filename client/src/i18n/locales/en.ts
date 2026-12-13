@@ -203,6 +203,7 @@ export const en: Record<string, string> = {
 
   'timeline.local_timeline': "Local timeline",
   'timeline.federation_unavailable': "Timeline unavailable or server not enabled.",
+  'video.no_usable_cover': "No usable non-black frame was found. This video will be published without a cover.",
   'timeline.federate_post': "Publish to federated timelines",
   'timeline.load_more': "Load more",
   'timeline.refresh': 'Refresh',

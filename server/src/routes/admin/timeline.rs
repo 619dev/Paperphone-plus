@@ -7,7 +7,7 @@ use std::{
 };
 
 use axum::{extract::State, http::HeaderMap, Json};
-use rand::random;
+use rand::{random, seq::SliceRandom};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::{fs, process::Command, time::timeout};
@@ -38,8 +38,8 @@ static COVER_REPAIR: Mutex<CoverRepair> = Mutex::new(CoverRepair {
 const VIDEO_FORMATS: &str = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,ogv,ogg";
 const COVER_FORMATS: &str =
     "image2,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe,gif,avif,heif,mov,ico,mjpeg";
-const DARK_PIXEL: u8 = 24;
-const BLACK_PERCENT: usize = 98;
+const DARK_PIXEL: u8 = 28;
+const BLACK_PERCENT: usize = 97;
 
 pub(super) async fn status(
     State(state): State<Arc<AppState>>,
@@ -146,8 +146,23 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
             )
             .await
             {
-                Ok(Some(cover)) => cover,
-                Ok(None) => {
+                Ok(CoverAction::Replace(cover)) => cover,
+                Ok(CoverAction::RemoveBlack) => {
+                    let result = sqlx::query(update)
+                        .bind(None::<String>)
+                        .bind(id)
+                        .bind(&thumbnail)
+                        .execute(&state.db)
+                        .await?;
+                    let mut progress = COVER_REPAIR.lock().unwrap();
+                    if result.rows_affected() == 1 {
+                        progress.unresolved += 1;
+                    } else {
+                        progress.skipped += 1;
+                    }
+                    continue;
+                }
+                Ok(CoverAction::Skip) => {
                     COVER_REPAIR.lock().unwrap().skipped += 1;
                     continue;
                 }
@@ -201,11 +216,25 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
 }
 
 fn upload_file<'a>(url: &'a str, legacy_base: Option<&str>) -> Option<(&'static str, &'a str)> {
-    let key = if let Some(key) = url.strip_prefix("/api/files/") {
+    let path = if let Some(legacy) = legacy_base
+        .and_then(|base| url.strip_prefix(base.trim_end_matches('/')))
+        .filter(|path| path.starts_with("/uploads/"))
+    {
+        legacy
+    } else if let Some((scheme, rest)) = url.split_once("://") {
+        if !matches!(scheme, "https" | "http") {
+            return None;
+        }
+        // Match only a local upload key. Never connect to the URL's host.
+        &rest[rest.find('/')?..]
+    } else {
+        url
+    };
+    let path = path.split(['?', '#']).next()?;
+    let key = if let Some(key) = path.strip_prefix("/api/files/") {
         key.strip_prefix("uploads/").unwrap_or(key)
     } else {
-        url.strip_prefix(legacy_base?.trim_end_matches('/'))?
-            .strip_prefix("/uploads/")?
+        path.strip_prefix("/uploads/")?
     };
     let (class, name) = if let Some(name) = key.strip_prefix("permanent/") {
         ("permanent", name)
@@ -243,27 +272,44 @@ async fn local_upload(root: &Path, url: &str, legacy_base: Option<&str>) -> Opti
     None
 }
 
+enum CoverAction {
+    Skip,
+    Replace(Vec<u8>),
+    RemoveBlack,
+}
+
 async fn repair_video(
     root: &Path,
     url: &str,
     thumbnail: Option<&str>,
     legacy_base: Option<&str>,
-) -> io::Result<Option<Vec<u8>>> {
-    let Some(video) = local_upload(root, url, legacy_base).await else {
-        return Ok(None);
-    };
+) -> io::Result<CoverAction> {
+    let mut black = false;
     if let Some(cover) = thumbnail.filter(|url| !url.trim().is_empty()) {
-        // Preserve URLs we cannot establish are local uploads.
         if upload_file(cover, legacy_base).is_none() {
-            return Ok(None);
+            return Ok(CoverAction::Skip);
         }
         if let Some(path) = local_upload(root, cover, legacy_base).await {
             if cover_is_usable(&path).await? {
-                return Ok(None);
+                return Ok(CoverAction::Skip);
             }
+            black = true;
         }
     }
-    make_cover(&video).await.map(Some)
+    let Some(video) = local_upload(root, url, legacy_base).await else {
+        return Ok(if black {
+            CoverAction::RemoveBlack
+        } else {
+            CoverAction::Skip
+        });
+    };
+    match make_cover(&video).await {
+        Ok(cover) => Ok(CoverAction::Replace(cover)),
+        Err(error) if black && error.kind() != io::ErrorKind::NotFound => {
+            Ok(CoverAction::RemoveBlack)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 fn ffmpeg() -> Command {
@@ -401,8 +447,11 @@ async fn make_cover(path: &Path) -> io::Result<Vec<u8>> {
         if let Some(duration) = video_duration(path).await {
             // Spread random seeks across the video so a long black intro or outro
             // does not make every attempt land in the same part of the file.
-            for segment in 0..6 {
-                let start = duration * (f64::from(segment) + random::<f64>()) / 6.0;
+            let mut segments = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+            segments.shuffle(&mut rand::thread_rng());
+            for segment in segments {
+                let start =
+                    duration * (f64::from(segment) + random::<f64>()) / segments.len() as f64;
                 if let Some(cover) = sample((start, 0.5)).await? {
                     return Ok(cover);
                 }

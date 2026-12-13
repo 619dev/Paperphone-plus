@@ -95,6 +95,7 @@ export const ru: Record<string, string> = {
 
   'timeline.local_timeline': "Локальная лента",
   'timeline.federation_unavailable': "Лента недоступна или сервер отключён.",
+  'video.no_usable_cover': "Подходящий кадр не найден. Видео будет опубликовано без обложки.",
   'timeline.federate_post': "Опубликовать в федеративных лентах",
   'timeline.load_more': "Загрузить ещё",
   'timeline.refresh': 'Обновить',

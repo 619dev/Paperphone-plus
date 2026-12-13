@@ -95,6 +95,7 @@ export const es: Record<string, string> = {
 
   'timeline.local_timeline': "Cronología local",
   'timeline.federation_unavailable': "Cronología no disponible o servidor desactivado.",
+  'video.no_usable_cover': "No se encontró ningún fotograma utilizable. El vídeo se publicará sin portada.",
   'timeline.federate_post': "Publicar en cronologías federadas",
   'timeline.load_more': "Cargar más",
   'timeline.refresh': 'Actualizar',

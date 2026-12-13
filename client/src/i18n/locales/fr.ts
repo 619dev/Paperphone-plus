@@ -95,6 +95,7 @@ export const fr: Record<string, string> = {
 
   'timeline.local_timeline': "Fil local",
   'timeline.federation_unavailable': "Fil indisponible ou serveur désactivé.",
+  'video.no_usable_cover': "Aucune image exploitable n’a été trouvée. Cette vidéo sera publiée sans couverture.",
   'timeline.federate_post': "Publier sur les fils fédérés",
   'timeline.load_more': "Charger plus",
   'timeline.refresh': 'Actualiser',

@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Версия-2.7.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Версия-2.8.0-orange)](client/package.json)
+
+**2.8.0** повторно проверяет локальные видео в ленте, добавляет недостающие обложки и убирает чёрные. Сервер и клиент ищут подходящий кадр дальше по видео. Если его нет, публикация отображается с заглушкой.
 
 **Сервер 2.7.9** добавляет недостающие обложки видео и заменяет чёрные. Если начальный кадр чёрный, сервер проверяет случайные позиции дальше по видео и при необходимости последовательно просматривает кадры в пределах отведённого времени.
 

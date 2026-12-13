@@ -5,7 +5,9 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.0-orange)](client/package.json)
+
+**2.8.0** vérifie les vidéos locales du fil, complète les couvertures manquantes et retire les couvertures noires. Le serveur et le client essaient des images ultérieures. À défaut, la publication affiche le visuel de remplacement.
 
 **Serveur 2.7.9** complète les couvertures vidéo manquantes et remplace les couvertures noires. Si la première image est noire, la réparation essaie des positions ultérieures au hasard, puis parcourt la vidéo dans la limite du temps imparti si nécessaire.
 

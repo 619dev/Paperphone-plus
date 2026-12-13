@@ -5,7 +5,9 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/バージョン-2.7.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/バージョン-2.8.0-orange)](client/package.json)
+
+**2.8.0** はローカルのタイムライン動画を再検査し、不足したカバーを補い、黒いカバーを取り除きます。サーバーとクライアントは後続のフレームを探し、使える画像が見つからなければ動画のプレースホルダーを表示します。
 
 **サーバー 2.7.9** は不足している動画カバーを補い、黒いカバーを差し替えます。冒頭が黒い場合は動画の後続部分をランダムに抽出し、必要に応じて制限時間内で順番にフレームを確認します。
 

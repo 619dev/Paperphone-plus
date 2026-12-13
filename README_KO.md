@@ -5,7 +5,9 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.7.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.8.0-orange)](client/package.json)
+
+**2.8.0**은 로컬 타임라인 동영상을 다시 검사해 누락된 표지를 채우고 검은 표지를 제거합니다. 서버와 클라이언트가 뒤쪽 구간을 탐색하며, 쓸 수 있는 화면이 없으면 기본 동영상 표시가 나타납니다.
 
 **서버 2.7.9**는 누락된 동영상 표지를 채우고 검은 표지를 교체합니다. 첫 화면이 검으면 뒤쪽 구간에서 무작위로 화면을 추출하고, 필요하면 제한 시간 동안 순서대로 탐색합니다.
 

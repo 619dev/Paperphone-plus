@@ -95,6 +95,7 @@ export const de: Record<string, string> = {
 
   'timeline.local_timeline': "Lokale Chronik",
   'timeline.federation_unavailable': "Chronik nicht verfügbar oder Server deaktiviert.",
+  'video.no_usable_cover': "Es wurde kein geeignetes Bild gefunden. Das Video wird ohne Vorschaubild veröffentlicht.",
   'timeline.federate_post': "In föderierten Chroniken veröffentlichen",
   'timeline.load_more': "Mehr laden",
   'timeline.refresh': 'Aktualisieren',

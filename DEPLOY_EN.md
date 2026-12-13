@@ -159,3 +159,9 @@ Both visibility actions require confirmation and apply to existing local posts. 
 Run `npm --prefix client ci` and `npm --prefix client run build` from the repository root and deploy the updated `client/dist`. Repackage clients that bundle the web assets. The Profile footer shows `PaperPhonePlus v2.7.8` after upgrading.
 
 New posts default to federated visibility when the server enables publishing. Clear the checkbox to post locally. Profile highlights Message privacy when text appearance is enabled and locked. The reminder opt-out is stored locally for the account.
+
+## 2.8.0 server and client upgrade
+
+Rebuild and deploy the server image and shared client. The image includes FFmpeg and FFprobe and uses the existing uploads volume. Verify the Profile footer displays `PaperPhonePlus v2.8.0`.
+
+In **Timeline maintenance**, run **Repair video covers**. A usable frame gets a fresh JPEG URL. If a confirmed black cover cannot be replaced, the job clears the post’s cover reference. The source upload is retained for any other references. Refresh the timeline after the job completes. Timeline and Moments uploads use the same browser cover picker, which shows a message and omits the cover when it finds no usable frame.

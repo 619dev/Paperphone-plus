@@ -93,6 +93,7 @@ export const ja: Record<string, string> = {
 
   'timeline.local_timeline': "ローカルタイムライン",
   'timeline.federation_unavailable': "タイムラインが利用できないか、サーバーが無効です。",
+  'video.no_usable_cover': "黒画面以外の使えるフレームが見つかりませんでした。この動画はカバーなしで投稿されます。",
   'timeline.federate_post': "連合タイムラインに公開",
   'timeline.load_more': "もっと見る",
   'timeline.refresh': '更新',

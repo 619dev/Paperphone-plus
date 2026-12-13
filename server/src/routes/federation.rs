@@ -624,7 +624,7 @@ mod tests {
                 .unwrap();
         let video_url = format!("/api/files/permanent/{file}");
         let black_url = format!("/api/files/permanent/{black_video}");
-        let old_cover = format!("/api/files/permanent/{black_cover}");
+        let old_cover = format!("https://paper.example.org/api/files/permanent/{black_cover}?v=1");
         let good_url = format!("/api/files/permanent/{good_cover}");
         for (url, kind, cover) in [
             (video_url.as_str(), "video", None),
@@ -632,7 +632,7 @@ mod tests {
             (video_url.as_str(), "video", Some(good_url.as_str())),
             (video_url.as_str(), "image", None),
             ("https://another.example/video.mp4", "video", None),
-            (black_url.as_str(), "video", None),
+            (black_url.as_str(), "video", Some(old_cover.as_str())),
         ] {
             sqlx::query("INSERT INTO timeline_media (post_id, url, media_type, thumbnail) VALUES (?, ?, ?, ?)")
                 .bind(post).bind(url).bind(kind).bind(cover).execute(&db).await.unwrap();

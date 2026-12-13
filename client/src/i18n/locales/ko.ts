@@ -93,6 +93,7 @@ export const ko: Record<string, string> = {
 
   'timeline.local_timeline': "로컬 타임라인",
   'timeline.federation_unavailable': "타임라인을 사용할 수 없거나 서버가 비활성화되었습니다.",
+  'video.no_usable_cover': "표지에 쓸 수 있는 화면을 찾지 못했습니다. 이 동영상은 표지 없이 게시됩니다.",
   'timeline.federate_post': "연합 타임라인에 공개",
   'timeline.load_more': "더 보기",
   'timeline.refresh': '새로고침',

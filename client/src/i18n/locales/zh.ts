@@ -212,6 +212,7 @@ export const zh: Record<string, string> = {
   // Timeline
   'timeline.local_timeline': "本服时间线",
   'timeline.federation_unavailable': "时间线不可用，或管理员尚未启用此服务器。",
+  'video.no_usable_cover': "未找到可用的非黑屏画面。此视频将不带封面发布。",
   'timeline.federate_post': "公开到跨服时间线",
   'timeline.load_more': "加载更多",
   'timeline.refresh': '刷新',

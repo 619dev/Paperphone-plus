@@ -5,7 +5,9 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.0-orange)](client/package.json)
+
+**2.8.0** rescans local timeline videos to fill missing covers and remove black ones. The server and shared client try later frames for a usable cover. If none is found, the post uses the video placeholder.
 
 **Server 2.7.9** fills missing video covers and replaces black covers. If the opening frame is black, repair samples later timestamps and falls back to a time-limited sequential scan.
 

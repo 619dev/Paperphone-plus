@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.7.8-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.8.0-orange)](client/package.json)
+
+**2.8.0** 后台重扫本服视频贴文，补齐缺失封面并移除黑屏封面。服务端和共享前端都会尝试从视频后段选取非黑屏画面，找不到时贴文显示无封面占位图。
 
 **服务端 2.7.9**「一键修复视频封面」可补齐缺失的封面并替换黑屏截图。遇到黑场时从后续时间段随机抽帧，必要时在限时内顺序扫描。
 

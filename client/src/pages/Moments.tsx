@@ -6,36 +6,11 @@ import { useStore, Friend } from '../store'
 import { useI18n } from '../hooks/useI18n'
 import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, Film, Heart, ImageIcon, MessageCircle, Plus, Tag, X, Check, Globe, Users, Flag } from 'lucide-react'
 import { readOfflineData, writeOfflineData } from '../utils/offlineCache'
+import { prepareVideoCover } from '../utils/videoCover'
 
 const MAX_IMAGES = 9
 const MAX_TEXT = 1024
 const MAX_VIDEO_MINUTES = 10
-
-/** Capture the first frame of a video File as a JPEG Blob */
-const generateVideoThumbnail = (file: File): Promise<Blob | null> =>
-  new Promise(resolve => {
-    const video = document.createElement('video')
-    video.preload = 'auto'
-    video.muted = true
-    video.playsInline = true
-    const url = URL.createObjectURL(file)
-    video.src = url
-
-    video.onloadeddata = () => {
-      video.currentTime = 0.1
-    }
-    video.onseeked = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
-      canvas.getContext('2d')!.drawImage(video, 0, 0)
-      canvas.toBlob(blob => {
-        URL.revokeObjectURL(url)
-        resolve(blob)
-      }, 'image/jpeg', 0.8)
-    }
-    video.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
-  })
 
 interface Tag { id: number; name: string; color: string }
 
@@ -296,6 +271,7 @@ function MomentComposer({ t, friends, onBack, onPublished }: {
   const [tags, setTags] = useState<Tag[]>([])
 
   const [submitting, setSubmitting] = useState(false)
+  const [preparingVideo, setPreparingVideo] = useState(false)
   const [error, setError] = useState('')
   const imageInputRef = useRef<HTMLInputElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
@@ -330,48 +306,32 @@ function MomentComposer({ t, friends, onBack, onPublished }: {
   }
 
   const handleVideoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    if (!file || preparingVideo) return
+    setPreparingVideo(true)
     setError('')
-
-    // Check duration client-side
-    const duration = await getVideoDuration(file)
-    if (duration > MAX_VIDEO_MINUTES * 60) {
-      setError(t('moments.video_too_long'))
-      e.target.value = ''
-      return
-    }
-
     try {
+      const { duration, cover } = await prepareVideoCover(file, MAX_VIDEO_MINUTES * 60)
+      if (duration > MAX_VIDEO_MINUTES * 60) {
+        setError(t('moments.video_too_long'))
+        return
+      }
       const url = await uploadOneFile(file)
+      const thumbUrl = cover
+        ? await uploadOneFile(new File([cover], 'thumb.jpg', { type: 'image/jpeg' }))
+        : ''
       setVideoUrl(url)
+      setVideoThumb(thumbUrl)
       setVideoDuration(Math.round(duration))
       setMediaMode('video')
-
-      // Generate and upload thumbnail from first frame
-      const thumbBlob = await generateVideoThumbnail(file)
-      if (thumbBlob) {
-        const thumbFile = new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' })
-        const thumbUrl = await uploadOneFile(thumbFile)
-        setVideoThumb(thumbUrl)
-      }
+      if (!cover) setError(t('video.no_usable_cover'))
     } catch {
       setError(t('moments.upload_failed'))
+    } finally {
+      setPreparingVideo(false)
+      input.value = ''
     }
-    e.target.value = ''
-  }
-
-  const getVideoDuration = (file: File): Promise<number> => {
-    return new Promise((resolve) => {
-      const video = document.createElement('video')
-      video.preload = 'metadata'
-      video.onloadedmetadata = () => {
-        URL.revokeObjectURL(video.src)
-        resolve(video.duration)
-      }
-      video.onerror = () => resolve(0)
-      video.src = URL.createObjectURL(file)
-    })
   }
 
   const removeImage = (index: number) => {
@@ -395,7 +355,7 @@ function MomentComposer({ t, friends, onBack, onPublished }: {
   }
 
   const handlePublish = async () => {
-    if (!text.trim() && images.length === 0 && !videoUrl) return
+    if (preparingVideo || (!text.trim() && images.length === 0 && !videoUrl)) return
     if (text.length > MAX_TEXT) { setError(t('moments.text_too_long')); return }
     setSubmitting(true)
     setError('')
@@ -520,7 +480,7 @@ function MomentComposer({ t, friends, onBack, onPublished }: {
         <button
           className="btn btn-sm btn-primary"
           onClick={handlePublish}
-          disabled={submitting || (!text.trim() && images.length === 0 && !videoUrl)}
+          disabled={preparingVideo || submitting || (!text.trim() && images.length === 0 && !videoUrl)}
           style={{ marginLeft: 'auto' }}
         >
           {submitting ? t('common.loading') : t('moments.post')}
@@ -589,7 +549,7 @@ function MomentComposer({ t, friends, onBack, onPublished }: {
             <button
               className="btn btn-secondary btn-sm"
               onClick={() => imageInputRef.current?.click()}
-              disabled={images.length >= MAX_IMAGES}
+              disabled={preparingVideo || images.length >= MAX_IMAGES}
             >
               <ImageIcon size={16} /> {t('moments.add_images')} ({images.length}/{MAX_IMAGES})
             </button>
@@ -597,7 +557,7 @@ function MomentComposer({ t, friends, onBack, onPublished }: {
           {(mediaMode !== 'images' || images.length === 0) && !videoUrl && (
             <button
               className="btn btn-secondary btn-sm"
-              onClick={() => videoInputRef.current?.click()}
+              onClick={() => videoInputRef.current?.click()} disabled={preparingVideo}
             >
               <Film size={16} /> {t('moments.add_video')}
             </button>

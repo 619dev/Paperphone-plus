@@ -6,32 +6,7 @@ import { useStore } from '../store'
 import { useI18n } from '../hooks/useI18n'
 import { RefreshCw, ChevronLeft, ChevronRight, Film, Heart, ImageIcon, MessageCircle, Pencil, Trash2, VenetianMask, X, Play, FileText, User, Flag } from 'lucide-react'
 import { readOfflineData, writeOfflineData } from '../utils/offlineCache'
-
-/** Capture the first frame of a video File as a JPEG Blob */
-const generateVideoThumbnail = (file: File): Promise<Blob | null> =>
-  new Promise(resolve => {
-    const video = document.createElement('video')
-    video.preload = 'auto'
-    video.muted = true
-    video.playsInline = true
-    const url = URL.createObjectURL(file)
-    video.src = url
-
-    video.onloadeddata = () => {
-      video.currentTime = 0.1
-    }
-    video.onseeked = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
-      canvas.getContext('2d')!.drawImage(video, 0, 0)
-      canvas.toBlob(blob => {
-        URL.revokeObjectURL(url)
-        resolve(blob)
-      }, 'image/jpeg', 0.8)
-    }
-    video.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
-  })
+import { prepareVideoCover } from '../utils/videoCover'
 
 const MAX_IMAGES = 50
 const MAX_TEXT = 2048
@@ -605,43 +580,32 @@ function PostComposer({ t, onBack, onPublished, canFederate }: {
   }
 
   const handleVideoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file || upload) return
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    if (!file || !!upload) return
     setUpload({ name: file.name, progress: 0 })
     setError('')
-    const duration = await getVideoDuration(file)
-    if (duration > MAX_VIDEO_MINUTES * 60) {
-      setUpload(null)
-      setError(t('timeline.video_too_long'))
-      e.target.value = ''
-      return
-    }
     try {
+      const { duration, cover } = await prepareVideoCover(file, MAX_VIDEO_MINUTES * 60)
+      if (duration > MAX_VIDEO_MINUTES * 60) {
+        setError(t('timeline.video_too_long'))
+        return
+      }
       const url = await uploadOneFile(file)
+      const thumbUrl = cover
+        ? await uploadOneFile(new File([cover], 'thumb.jpg', { type: 'image/jpeg' }))
+        : ''
       setVideoUrl(url)
+      setVideoThumb(thumbUrl)
       setVideoDuration(Math.round(duration))
       setMediaMode('video')
-
-      // Generate and upload thumbnail from first frame
-      const thumbBlob = await generateVideoThumbnail(file)
-      if (thumbBlob) {
-        const thumbFile = new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' })
-        const thumbUrl = await uploadOneFile(thumbFile)
-        setVideoThumb(thumbUrl)
-      }
-    } catch { setError(t('timeline.upload_failed')) }
-    setUpload(null)
-    e.target.value = ''
-  }
-
-  const getVideoDuration = (file: File): Promise<number> => {
-    return new Promise((resolve) => {
-      const v = document.createElement('video')
-      v.preload = 'metadata'
-      v.onloadedmetadata = () => { URL.revokeObjectURL(v.src); resolve(v.duration) }
-      v.onerror = () => resolve(0)
-      v.src = URL.createObjectURL(file)
-    })
+      if (!cover) setError(t('video.no_usable_cover'))
+    } catch {
+      setError(t('timeline.upload_failed'))
+    } finally {
+      setUpload(null)
+      input.value = ''
+    }
   }
 
   const removeImage = (index: number) => {
