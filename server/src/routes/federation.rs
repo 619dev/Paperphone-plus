@@ -495,6 +495,11 @@ mod tests {
         .unwrap();
 
         let mut config = crate::config::Config::from_env();
+        let test_uploads = std::env::temp_dir().join(&database);
+        tokio::fs::create_dir_all(test_uploads.join("permanent"))
+            .await
+            .unwrap();
+        config.upload_dir = test_uploads.to_string_lossy().into_owned();
         config.admin_password = "test-admin".into();
         config.jwt_secret = "test-application".into();
         let token = crate::auth::jwt::sign_token("a", "a", None, &config.jwt_secret);
@@ -566,6 +571,124 @@ mod tests {
         )
         .await;
         let administrator = login["token"].as_str().unwrap();
+        for (path, body) in [
+            ("/admin/api/timeline/covers", Value::Null),
+            ("/admin/api/timeline/visibility", json!({"federate": true})),
+        ] {
+            assert_eq!(
+                call(&app, "POST", path, &token, body).await.0,
+                StatusCode::UNAUTHORIZED
+            );
+        }
+        for (federate, changed, exported) in [(false, 2, 0), (true, 3, 3), (true, 0, 3)] {
+            let (status, update) = call(
+                &app,
+                "POST",
+                "/admin/api/timeline/visibility",
+                administrator,
+                json!({"federate": federate}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{update}");
+            assert_eq!(update["changed"], changed);
+            let (_, feed) = call(&app, "GET", "/federation/v1/timeline", "", Value::Null).await;
+            assert_eq!(feed.as_array().unwrap().len(), exported);
+        }
+
+        let file = format!("{}.mp4", uuid::Uuid::new_v4());
+        assert!(tokio::process::Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=blue:size=32x32",
+                "-frames:v",
+                "1",
+                "-c:v",
+                "mpeg4"
+            ])
+            .arg(test_uploads.join("permanent").join(&file))
+            .status()
+            .await
+            .unwrap()
+            .success());
+        let post: u64 =
+            sqlx::query_scalar("SELECT id FROM timeline_posts WHERE text_content = 'public'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        let video_url = format!("/api/files/permanent/{file}");
+        for (url, kind, cover) in [
+            (video_url.as_str(), "video", None),
+            (video_url.as_str(), "video", Some("/existing.jpg")),
+            (video_url.as_str(), "image", None),
+            ("https://another.example/video.mp4", "video", None),
+        ] {
+            sqlx::query("INSERT INTO timeline_media (post_id, url, media_type, thumbnail) VALUES (?, ?, ?, ?)")
+                .bind(post).bind(url).bind(kind).bind(cover).execute(&db).await.unwrap();
+        }
+        for expected in [1, 0] {
+            let (status, _) = call(
+                &app,
+                "POST",
+                "/admin/api/timeline/covers",
+                administrator,
+                Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            let progress = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+                loop {
+                    let (_, data) = call(
+                        &app,
+                        "GET",
+                        "/admin/api/timeline",
+                        administrator,
+                        Value::Null,
+                    )
+                    .await;
+                    if data["repair"]["completed"] == true {
+                        break data["repair"].clone();
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(progress["failed"], false, "{progress}");
+            assert_eq!(progress["repaired"], expected);
+            assert_eq!(progress["skipped"], 1);
+        }
+        let covers: Vec<Option<String>> = sqlx::query_scalar(
+            "SELECT thumbnail FROM timeline_media WHERE post_id = ? ORDER BY id",
+        )
+        .bind(post)
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        let cover = covers[0].as_deref().unwrap();
+        let jpeg = tokio::fs::read(test_uploads.join(cover.strip_prefix("/api/files/").unwrap()))
+            .await
+            .unwrap();
+        assert!(jpeg.starts_with(&[0xff, 0xd8]));
+        assert_eq!(covers[1].as_deref(), Some("/existing.jpg"));
+        assert_eq!(covers[2..], [None, None]);
+        let (_, feed) = call(&app, "GET", "/federation/v1/timeline", "", Value::Null).await;
+        let public_post = feed
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == post)
+            .unwrap();
+        assert!(public_post["media"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|media| media["thumbnail"] == cover));
+        tokio::fs::remove_dir_all(&test_uploads).await.unwrap();
+
         sqlx::query("UPDATE users SET last_online_at='2026-12-10 01:02:03' WHERE id='a'")
             .execute(&db).await.unwrap();
         let (status, directory) = call(

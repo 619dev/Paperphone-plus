@@ -7,6 +7,8 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 
 [![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
 
+**Server 2.7.8** adds Timeline maintenance to the admin panel. Administrators can fill missing covers for locally stored videos and allow or disallow all existing local posts on federated timelines. The panel supports eight languages. Sharing still requires server-wide federation publishing to be enabled.
+
 **2.7.7** Returning from a post restores your place in the timeline. The feed loads covers and waits until you open a post to download its video. Lists and post details are reused for five minutes, with manual refresh available anytime. Cached media survives reconnects. To unlock text appearance, open Message privacy. The app no longer prompts at startup.
 
 **2.7.2** Administrators manage timeline sources and clients display enabled servers automatically. Search Contacts for `bob1@example.com`, send a friend request, and exchange end-to-end encrypted private text after acceptance. Group owners can invite remote friends or create a federated QR code. Everyone uses the existing group conversation and a shared roster of up to 2,000 members. Group images, videos, voice messages, and files are encrypted before upload. Voice and video calls are restricted to local members. [Deployment guide](DEPLOY_EN.md#federated-friends-and-groups)

@@ -145,3 +145,11 @@ Verify WebFinger, event delivery, and group routes over HTTPS on both instances.
 Upgrading from 2.7.2 requires no new database migration or environment variable. From the repository root, run `npm --prefix client ci` and `npm --prefix client run build`. Deploy `client/dist` and rebuild any apps that bundle web assets. Verify that the profile footer reads `PaperPhonePlus v2.7.7`.
 
 Open a video post and return. Check the scroll position and network requests after reconnecting. Media may need to download again if both stores are unavailable or full. Text appearance remains locked at startup until the user unlocks it in Message privacy.
+
+## Server 2.7.8 upgrade and timeline maintenance
+
+Rebuild and deploy the server image using the existing MySQL database, uploads volume and Nginx configuration. The Docker image includes FFmpeg. For a standalone binary, make `ffmpeg` available on the service account's `PATH` and give it write access to `UPLOAD_DIR/permanent`.
+
+Sign in to the admin panel and open **Timeline maintenance**. Cover repair reads videos from the uploads volume in batches and writes JPEGs to permanent storage. The page shows repaired, skipped and failed extraction counts. External URLs and missing local files are skipped. Unreadable videos count as extraction failures. You can retry an interrupted job and keep covers already saved.
+
+Both visibility actions require confirmation and apply to existing local posts. With `FEDERATION_PUBLISH_TIMELINE=true`, allowing publication also lets peers read older posts. Disallowing publication removes posts from this server's federation feed. Copies already stored by peers are subject to their own cache policies.

@@ -7,6 +7,8 @@ Eine WeChat-ähnliche Ende-zu-Ende-verschlüsselte Instant-Messaging-App mit zus
 
 [![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
 
+**Server 2.7.8** ergänzt die Verwaltung um „Chronik verwalten“. Die Verwaltung kann fehlende Vorschaubilder für lokal gespeicherte Videos ergänzen und alle bestehenden lokalen Beiträge für föderierte Chroniken freigeben oder sperren. Die Oberfläche unterstützt acht Sprachen. Für die Freigabe muss die serverweite Veröffentlichung aktiviert sein.
+
 **2.7.7** Wenn du einen Beitrag schließt, kehrst du zur gleichen Stelle in der Chronik zurück. Videos werden erst beim Öffnen des Beitrags geladen. Listen und Beiträge bleiben fünf Minuten im Cache und lassen sich jederzeit manuell aktualisieren. Gespeicherte Medien bleiben nach dem Wiederverbinden verfügbar. Die Passwortabfrage beim Start entfällt. Die Textdarstellung kannst du unter „Nachrichtenschutz“ entsperren.
 
 **2.7.2** Die Verwaltung gibt die Quellen der Chronik frei. Der Client zeigt die freigegebenen Server automatisch an. Suche in den Kontakten nach `bob1@example.com`, sende eine Freundschaftsanfrage und tausche nach der Annahme Ende-zu-Ende-verschlüsselte Textnachrichten aus. Gruppenbesitzer können Freunde von anderen Servern einladen oder einen serverübergreifenden QR-Code erstellen. Alle verwenden dieselbe bestehende Unterhaltung mit bis zu 2000 Mitgliedern. Bilder, Videos, Sprachnachrichten und Dateien werden vor dem Hochladen verschlüsselt. Sprach- und Videoanrufe sind auf Mitglieder desselben Servers beschränkt. [Bereitstellungsanleitung auf Englisch](DEPLOY_EN.md#federated-friends-and-groups)

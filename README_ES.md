@@ -7,6 +7,8 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 
 [![Version](https://img.shields.io/badge/Versión-2.7.7-orange)](client/package.json)
 
+**Servidor 2.7.8** añade el mantenimiento de la cronología al panel de administración. Permite completar las portadas que faltan en vídeos almacenados localmente y permitir o bloquear todas las publicaciones locales existentes en cronologías federadas. El panel está disponible en ocho idiomas. Compartir requiere activar la publicación federada en el servidor.
+
 **2.7.7** Al volver de una publicación, recuperas tu posición en la cronología. Los vídeos se descargan al abrir la publicación. Las listas y los detalles se reutilizan durante cinco minutos y puedes actualizarlos manualmente. Los archivos en caché siguen disponibles al reconectar. Ya no se solicita la contraseña al iniciar la aplicación. Desbloquea la apariencia del texto en «Privacidad de los mensajes».
 
 **2.7.2** La administración habilita las fuentes de la cronología y el cliente las muestra automáticamente. Busca `bob1@example.com` en Contactos y envía una solicitud de amistad. Tras la aceptación, puedes intercambiar mensajes privados de texto con cifrado de extremo a extremo. Los propietarios pueden invitar a amistades de otros servidores o generar un código QR federado. Todos usan el chat de grupo existente y una lista compartida de hasta 2000 miembros. Las imágenes, los videos, los mensajes de voz y los archivos se cifran antes de subirlos. Las llamadas de voz y video se limitan a los miembros locales. [Guía de despliegue en inglés](DEPLOY_EN.md#federated-friends-and-groups)

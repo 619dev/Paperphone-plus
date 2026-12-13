@@ -17,6 +17,9 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/stats", get(admin_stats))
         .route("/api/directory", get(directory))
         .route("/api/federation/servers", get(federation_servers).post(set_federation_server))
+        .route("/api/timeline", get(timeline::status))
+        .route("/api/timeline/covers", post(timeline::start_repair))
+        .route("/api/timeline/visibility", post(timeline::set_visibility))
         .route("/api/friends/repair", post(repair_friendships))
         .route("/api/reports", get(list_reports))
         .route("/api/reports/{id}/review", post(review_report))
@@ -76,6 +79,8 @@ macro_rules! require_admin {
         }
     };
 }
+
+mod timeline;
 
 async fn admin_stats(
     State(state): State<Arc<AppState>>,

@@ -7,6 +7,8 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 
 [![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
 
+**Serveur 2.7.8** ajoute la maintenance du fil à l’interface d’administration. Elle permet de générer les couvertures manquantes des vidéos stockées localement et d’autoriser ou d’interdire la diffusion de toutes les publications locales existantes dans les fils fédérés. L’interface prend en charge huit langues. La diffusion nécessite l’activation de la publication fédérée sur le serveur.
+
 **2.7.7** En quittant une publication, vous retrouvez votre position dans le fil. Les vidéos se téléchargent à l’ouverture de la publication. Les listes et les détails sont réutilisés pendant cinq minutes et vous pouvez les actualiser à tout moment. Les médias en cache restent disponibles après reconnexion. Le mot de passe n’est plus demandé au démarrage. Déverrouillez l’apparence du texte dans « Confidentialité des messages ».
 
 **2.7.2** L’administration active les sources du fil et le client les affiche automatiquement. Recherchez `bob1@example.com` dans les contacts et envoyez une demande d’amitié. Une fois la demande acceptée, vous pouvez échanger des messages privés chiffrés de bout en bout. Les propriétaires de groupes peuvent inviter des amis d’autres serveurs ou générer un code QR fédéré. Tous rejoignent la conversation existante, avec une liste commune de 2 000 membres au maximum. Les images, vidéos, messages vocaux et fichiers sont chiffrés avant l’envoi. Les appels audio et vidéo sont réservés aux membres locaux. [Guide de déploiement en anglais](DEPLOY_EN.md#federated-friends-and-groups)

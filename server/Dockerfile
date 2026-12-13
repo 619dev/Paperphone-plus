@@ -41,15 +41,16 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
     fi
 
 # ── Stage 2: Runtime ───────────────────────────────────────────
-# debian:bookworm-slim with only essential runtime libs.
+# debian:bookworm-slim with runtime dependencies.
 # Binary is already stripped + LTO'd via [profile.release].
 FROM debian:bookworm-slim AS runtime
 
-# Install ONLY the minimal runtime libraries needed:
+# Install runtime dependencies:
 #   - ca-certificates : TLS root certs
 #   - libssl3         : OpenSSL shared library
 #   - libcurl4        : HTTP client library
 #   - curl            : CLI for healthcheck (libcurl4 already present, adds ~200KB)
+#   - ffmpeg          : generate missing timeline video covers
 #   - gosu            : drop root after repairing persistent-volume ownership
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -58,6 +59,7 @@ RUN apt-get update \
          libcurl4 \
          curl \
          gosu \
+         ffmpeg \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/*
 
 WORKDIR /app

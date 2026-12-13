@@ -4,6 +4,13 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## Server / 服务端 2.7.8 (2026-12-14)
+
+- Add an eight-language Timeline maintenance page with background generation of missing video covers from local uploads.
+- Add confirmed bulk actions to allow or disallow federation for existing local timeline posts.
+- 新增八语「时间线维护」后台页面，从本服上传卷后台补齐视频封面。
+- 新增带确认的批量操作，允许或禁止现有本服贴文公开到跨服时间线。
+
 ## 2.7.7 (2026-12-13)
 
 - Restore the timeline position on screen and system back navigation. Reuse list and detail snapshots for five minutes and offer manual refresh.
