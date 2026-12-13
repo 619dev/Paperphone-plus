@@ -5,9 +5,11 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Versión-2.7.7-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Versión-2.7.8-orange)](client/package.json)
 
 **Servidor 2.7.8** añade el mantenimiento de la cronología al panel de administración. Permite completar las portadas que faltan en vídeos almacenados localmente y permitir o bloquear todas las publicaciones locales existentes en cronologías federadas. El panel está disponible en ocho idiomas. Compartir requiere activar la publicación federada en el servidor.
+
+**Cliente 2.7.8** activa por defecto la publicación en cronologías federadas cuando el servidor la permite. Desmarca la casilla para publicar solo en este servidor. Si la apariencia del texto está activada y bloqueada, el perfil resalta en rojo la privacidad de los mensajes. Puedes cerrar el aviso o desactivarlo para futuras visitas.
 
 **2.7.7** Al volver de una publicación, recuperas tu posición en la cronología. Los vídeos se descargan al abrir la publicación. Las listas y los detalles se reutilizan durante cinco minutos y puedes actualizarlos manualmente. Los archivos en caché siguen disponibles al reconectar. Ya no se solicita la contraseña al iniciar la aplicación. Desbloquea la apariencia del texto en «Privacidad de los mensajes».
 

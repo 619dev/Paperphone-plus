@@ -22,6 +22,9 @@ async function run() {
     'profile.delete_account', 'profile.delete_warning', 'profile.delete_confirm',
     'profile.delete_enter_password', 'profile.delete_need_password', 'profile.delete_invalid_password',
   ]
+  const presentationReminderKeys = [
+    'profile.presentation_unlock_reminder', 'profile.presentation_reminder_close', 'profile.presentation_reminder_opt_out',
+  ]
   const passwordRecoveryKeys = [
     'auth.forgot_password', 'auth.reset_help', 'auth.reset_password', 'auth.reset_confirm',
     'auth.back_to_login', 'auth.reset_failed', 'auth.reset_success', 'auth.reset_length',
@@ -45,7 +48,7 @@ async function run() {
       ts.forEachChild(node, visit)
     }
     visit(ast)
-    for (const key of [...keys, ...accountDeletionKeys, ...passwordRecoveryKeys, ...federationKeys]) {
+    for (const key of [...keys, ...accountDeletionKeys, ...presentationReminderKeys, ...passwordRecoveryKeys, ...federationKeys]) {
       assert.ok(Object.hasOwn(locale, key), `${lang}: missing ${key}; fallback is not a translation`)
       assert.equal(typeof locale[key], 'string')
       assert.ok(locale[key].trim(), `${lang}: empty ${key}`)
@@ -72,6 +75,6 @@ async function run() {
   assert.equal(api.securityText('verify.notice'), api.zh['verify.notice'])
   assert.equal(api.zh['verify.notice'], '文本外观密码是检验对方是否可信任的凭证，文本外观密码只在线下交流，不要以任何形式发到网上。')
   assert.equal(api.localizeSecurityApiError('unrelated error'), 'unrelated error')
-  console.log(`PASS: ${keys.length} security, ${accountDeletionKeys.length} account deletion, ${passwordRecoveryKeys.length} password recovery, and ${federationKeys.length} federation text keys × 8 languages, no duplicates or missing keys, matching placeholders, live locale changes and unchanged protocol/user text`)
+  console.log(`PASS: ${keys.length} security, ${accountDeletionKeys.length} account deletion, ${presentationReminderKeys.length} presentation reminder, ${passwordRecoveryKeys.length} password recovery, and ${federationKeys.length} federation text keys × 8 languages, no duplicates or missing keys, matching placeholders, live locale changes and unchanged protocol/user text`)
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

@@ -5,9 +5,11 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
 
 **Serveur 2.7.8** ajoute la maintenance du fil à l’interface d’administration. Elle permet de générer les couvertures manquantes des vidéos stockées localement et d’autoriser ou d’interdire la diffusion de toutes les publications locales existantes dans les fils fédérés. L’interface prend en charge huit langues. La diffusion nécessite l’activation de la publication fédérée sur le serveur.
+
+**Client 2.7.8** coche par défaut la publication dans les fils fédérés lorsque le serveur l’autorise. Décochez la case pour publier uniquement sur ce serveur. Si l’apparence du texte est activée et verrouillée, le profil encadre en rouge la confidentialité des messages. Vous pouvez fermer le rappel ou choisir de ne plus l’afficher.
 
 **2.7.7** En quittant une publication, vous retrouvez votre position dans le fil. Les vidéos se téléchargent à l’ouverture de la publication. Les listes et les détails sont réutilisés pendant cinq minutes et vous pouvez les actualiser à tout moment. Les médias en cache restent disponibles après reconnexion. Le mot de passe n’est plus demandé au démarrage. Déverrouillez l’apparence du texte dans « Confidentialité des messages ».
 

@@ -1008,6 +1008,43 @@ textarea.input {
 .settings-item .value { font-size: 14px; color: var(--text-muted); }
 .settings-item .arrow { color: var(--text-muted); font-size: 14px; }
 
+.message-privacy-entry {
+  width: calc(100% - 16px);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.presentation-unlock-reminder {
+  margin: 4px 8px;
+  border: 2px solid var(--danger);
+  border-radius: var(--radius-md);
+}
+.presentation-unlock-reminder .message-privacy-entry {
+  width: 100%;
+  margin: 0;
+}
+.presentation-unlock-content {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 8px 12px;
+  padding: 0 14px 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.presentation-unlock-content p { align-self: center; margin: 0; }
+.presentation-unlock-preference {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  cursor: pointer;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    Moments / Timeline
    ═══════════════════════════════════════════════════════════════ */

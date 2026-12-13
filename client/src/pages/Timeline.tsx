@@ -574,7 +574,7 @@ function PostComposer({ t, onBack, onPublished, canFederate }: {
   const [videoDuration, setVideoDuration] = useState(0)
   const [mediaMode, setMediaMode] = useState<'none' | 'images' | 'video'>('none')
   const [isAnon, setIsAnon] = useState(false)
-  const [federate, setFederate] = useState(false)
+  const [federate, setFederate] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [upload, setUpload] = useState<{ name: string; progress: number } | null>(null)

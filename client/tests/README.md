@@ -195,3 +195,9 @@ On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.7.7`. Ope
 On a disposable server with FFmpeg, use the admin panel's Timeline maintenance page. Seed a local video without a cover, a video with an existing cover, and a missing or external video URL. Start repair and reload the page while it runs. Verify that only the local video without a cover receives a JPEG and that a second run reports zero new covers. Switch through all eight admin languages and check the actions, confirmations and result messages.
 
 With federation publishing enabled on the test server, confirm both visibility actions and check `/federation/v1/timeline` after each operation. Verify that an anonymous post remains anonymous and that the local timeline keeps the same posts. Start the test server with publication disabled and verify the admin warning and the disabled federation endpoint.
+
+## Client 2.7.8 acceptance
+
+With server federation publishing enabled, open a timeline draft and verify the federation checkbox starts checked. Clear it and publish locally, then open a new draft and verify it starts checked again. With federation publishing disabled, verify the checkbox is hidden and the post stays local.
+
+With text appearance enabled and locked, enter Profile and check the red outline around Message privacy, the reminder copy, the close button and the opt-out checkbox. Close the reminder and re-enter Profile to verify it returns. Check the opt-out and verify it stays hidden after reloading with the same account. An unlocked or disabled text appearance setting should leave the reminder hidden. Verify the footer shows `PaperPhonePlus v2.7.8` and the reminder text is translated in all eight languages.

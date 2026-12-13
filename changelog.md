@@ -4,6 +4,13 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## Client / 客户端 2.7.8 (2026-12-14)
+
+- Select federated visibility by default for new timeline posts when server publishing is enabled.
+- Highlight Message privacy on Profile when text appearance is locked. The reminder can be dismissed for this visit or disabled for future visits. Update the Profile footer to 2.7.8.
+- 服务端开启跨服发布时，新建时间线贴文默认勾选跨服公开。
+- 文本外观锁定时用红框标出个人信息页的「消息隐私」，支持关闭本次提示和「下次不再提示」。页脚版本更新为 2.7.8。
+
 ## Server / 服务端 2.7.8 (2026-12-14)
 
 - Add an eight-language Timeline maintenance page with background generation of missing video covers from local uploads.

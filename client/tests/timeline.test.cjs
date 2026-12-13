@@ -25,10 +25,16 @@ async function run() {
             id: id + 1, text_content: 'post ' + id, media: [{ media_type: 'video', url: 'https://test.invalid/' + id }]
           }))
           let feeds = 0, details = 0, downloads = 0
+          let publishTimeline = true
+          const published = []
+          window.postData = (url, body) => {
+            if (url === '/api/timeline') published.push(body.federate)
+            return {}
+          }
           window.fetch = async () => { downloads++; return new Response('media') }
           window.getData = async url => {
             if (url === '/api/timeline') { feeds++; return posts }
-            if (url.endsWith('/sources')) return { servers: [] }
+            if (url.endsWith('/sources')) return { servers: [], publish_timeline: publishTimeline }
             details++
             return { ...posts[10], media: [], likes: [], comments: [] }
           }
@@ -60,6 +66,30 @@ async function run() {
           await clearOfflineCache()
           await cachedMediaBlob(url)
           if (downloads !== 2) throw Error('cache clear')
+          async function publish(expectedDefault, uncheck = false) {
+            document.querySelector('#timeline-page .btn-primary').click()
+            await wait()
+            const composer = document.querySelector('.page:not(#timeline-page)')
+            const checkbox = composer.querySelector('input[type=checkbox]')
+            if ((checkbox?.checked ?? null) !== expectedDefault) throw Error('incorrect federation default')
+            if (uncheck) checkbox.click()
+            const text = composer.querySelector('textarea')
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(text, 'test post')
+            text.dispatchEvent(new Event('input', { bubbles: true }))
+            await wait()
+            composer.querySelector('.btn-primary').click()
+            await wait()
+          }
+          await publish(true, true)
+          await publish(true)
+          publishTimeline = false
+          root.render(null)
+          await wait()
+          mount()
+          await wait()
+          await publish(null)
+          if (published.join() !== 'false,true,false') throw Error('incorrect submitted visibility: ' + published)
+
           return 'PASS'
         }
         test().catch(String).then(report)
@@ -70,7 +100,7 @@ async function run() {
         b.onResolve({ filter: /\/(api\/http|store|hooks\/useI18n)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
         b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: `
           export const get = url => window.getData(url), normalizeFileUrl = url => url
-          export const post = get, del = get, uploadFileWithProgress = get
+          export const post = async (url, body) => window.postData(url, body), del = get, uploadFileWithProgress = get
           const state = { user: { id: 'test' }, blockedUsers: [] }
           export const useStore = select => select(state), useI18n = () => ({ t: k => k })
         ` }))
@@ -106,7 +136,7 @@ async function run() {
       server.close()
       if (browser?.kill()) await new Promise(resolve => browser.once('exit', resolve))
     }
-    console.log('PASS: timeline back, history, remount, video downloads and IndexedDB fallback')
+    console.log('PASS: timeline back, history, remount, video downloads, IndexedDB fallback and federation defaults')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   }

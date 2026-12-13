@@ -153,3 +153,9 @@ Rebuild and deploy the server image using the existing MySQL database, uploads v
 Sign in to the admin panel and open **Timeline maintenance**. Cover repair reads videos from the uploads volume in batches and writes JPEGs to permanent storage. The page shows repaired, skipped and failed extraction counts. External URLs and missing local files are skipped. Unreadable videos count as extraction failures. You can retry an interrupted job and keep covers already saved.
 
 Both visibility actions require confirmation and apply to existing local posts. With `FEDERATION_PUBLISH_TIMELINE=true`, allowing publication also lets peers read older posts. Disallowing publication removes posts from this server's federation feed. Copies already stored by peers are subject to their own cache policies.
+
+## Client 2.7.8 upgrade
+
+Run `npm --prefix client ci` and `npm --prefix client run build` from the repository root and deploy the updated `client/dist`. Repackage clients that bundle the web assets. The Profile footer shows `PaperPhonePlus v2.7.8` after upgrading.
+
+New posts default to federated visibility when the server enables publishing. Clear the checkbox to post locally. Profile highlights Message privacy when text appearance is enabled and locked. The reminder opt-out is stored locally for the account.

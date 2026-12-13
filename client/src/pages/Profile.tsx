@@ -10,7 +10,7 @@ import { disconnectWs } from '../api/socket'
 import { get, post, put, del, uploadFile } from '../api/http'
 import { allLangs, langNames, LangCode } from '../i18n'
 import { QRCodeCanvas } from '../components/QRCode'
-import { Camera, ChevronLeft, ChevronRight, Smartphone, Check, Copy, KeyRound, Shield, Fingerprint, Moon, Globe, Bell, Monitor, CheckCircle, FileText, ExternalLink, Wifi, Trash2, AlertTriangle, Zap, Pencil, Plus, Languages } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Smartphone, Check, Copy, KeyRound, Shield, Fingerprint, Moon, Globe, Bell, Monitor, CheckCircle, FileText, ExternalLink, Wifi, Trash2, AlertTriangle, Zap, Pencil, Plus, Languages, X } from 'lucide-react'
 import { clearOfflineCache } from '../utils/offlineCache'
 import { PRESENTATION_CODECS, type PresentationCodecId } from '../crypto/presentationCodec'
 import { disablePresentationCrypto, enablePresentationCrypto, getPresentationSettings, isPresentationUnlocked, lockPresentationCrypto, unlockPresentationCrypto, updatePresentationSettings } from '../crypto/presentationCrypto'
@@ -30,6 +30,24 @@ export default function Profile() {
 
   const [subView, setSubView] = useState<SubView>(null)
   const [clearingCache, setClearingCache] = useState(false)
+
+  const unlockReminderKey = `pp_hide_presentation_unlock_reminder:${user?.id ?? ''}`
+  const [unlockReminderDismissed, setUnlockReminderDismissed] = useState(() =>
+    localStorage.getItem(unlockReminderKey) === 'true'
+  )
+  const [hideFutureUnlockReminders, setHideFutureUnlockReminders] = useState(unlockReminderDismissed)
+  const [presentationLocked, setPresentationLocked] = useState(() =>
+    getPresentationSettings().enabled && !isPresentationUnlocked()
+  )
+
+  useEffect(() => {
+    const refresh = () => setPresentationLocked(getPresentationSettings().enabled && !isPresentationUnlocked())
+    window.addEventListener('paperphone:presentation-state-changed', refresh)
+    refresh()
+    return () => window.removeEventListener('paperphone:presentation-state-changed', refresh)
+  }, [])
+
+  const showUnlockReminder = presentationLocked && !unlockReminderDismissed
 
   // ntfy state
   const [ntfyTopic, setNtfyTopic] = useState('')
@@ -142,9 +160,27 @@ export default function Profile() {
           <span className="label"><Fingerprint size={16} /> {t('fingerprint.title')}</span>
           <span className="arrow"><ChevronRight size={14} /></span>
         </div>
-        <div className="settings-item" onClick={() => setSubView('message-privacy')}>
-          <span className="label"><Shield size={16} /> {t('profile.message_privacy')}</span>
-          <span className="arrow"><ChevronRight size={14} /></span>
+        <div className={showUnlockReminder ? 'presentation-unlock-reminder' : undefined}>
+          <button type="button" className="settings-item message-privacy-entry"
+            aria-describedby={showUnlockReminder ? 'presentation-unlock-message' : undefined}
+            onClick={() => setSubView('message-privacy')}>
+            <span className="label"><Shield size={16} /> {t('profile.message_privacy')}</span>
+            <span className="arrow"><ChevronRight size={14} /></span>
+          </button>
+          {showUnlockReminder && <div className="presentation-unlock-content">
+            <p id="presentation-unlock-message" role="status">{t('profile.presentation_unlock_reminder')}</p>
+            <button type="button" className="icon-btn" aria-label={t('profile.presentation_reminder_close')}
+              onClick={() => setUnlockReminderDismissed(true)}><X size={16} /></button>
+            <label className="presentation-unlock-preference">
+              <input type="checkbox" checked={hideFutureUnlockReminders} onChange={event => {
+                const checked = event.target.checked
+                setHideFutureUnlockReminders(checked)
+                if (checked) localStorage.setItem(unlockReminderKey, 'true')
+                else localStorage.removeItem(unlockReminderKey)
+              }} />
+              {t('profile.presentation_reminder_opt_out')}
+            </label>
+          </div>}
         </div>
 
         <div className="settings-item" onClick={() => setSubView('account-deletion')}>

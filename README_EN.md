@@ -5,9 +5,11 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
 
 **Server 2.7.8** adds Timeline maintenance to the admin panel. Administrators can fill missing covers for locally stored videos and allow or disallow all existing local posts on federated timelines. The panel supports eight languages. Sharing still requires server-wide federation publishing to be enabled.
+
+**Client 2.7.8** checks “Publish to federated timelines” by default when the server allows it. Clear the checkbox to publish locally. When text appearance is enabled and locked, Profile highlights Message privacy in red. You can dismiss the reminder or opt out of future reminders.
 
 **2.7.7** Returning from a post restores your place in the timeline. The feed loads covers and waits until you open a post to download its video. Lists and post details are reused for five minutes, with manual refresh available anytime. Cached media survives reconnects. To unlock text appearance, open Message privacy. The app no longer prompts at startup.
 

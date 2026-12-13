@@ -295,3 +295,9 @@ Unlock text appearance only on request in Message privacy. Keep the password in 
 The authenticated admin router exposes timeline cover repair status and starts one background repair per server process. Each run scans missing video thumbnails in ID order up to the highest media ID at job start. FFmpeg reads files from the local upload volume using a bounded execution time and generates one JPEG per video. The server stores it under a unique permanent upload path and saves the thumbnail only if the media still exists and has no cover. Reruns keep previously saved covers.
 
 The visibility action updates the `timeline_posts.federate` flag for existing local posts. The federation export continues to check the global publishing setting and respect author anonymity.
+
+## Client 2.7.8 timeline composer and Profile reminder
+
+Each new draft starts with federation selected. The shared client displays the checkbox and submits the selected visibility only when the server reports federation publishing enabled. The user can clear the checkbox for that draft.
+
+Profile reads the text appearance state on entry and listens for the existing presentation state event to update the reminder after lock or unlock. Dismissal lasts for the current Profile visit. The opt-out is stored locally under the account ID. The footer reads the client package version.

@@ -5,9 +5,11 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.7.7-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.7.8-orange)](client/package.json)
 
 **서버 2.7.8**은 관리자 패널에 타임라인 관리를 추가합니다. 로컬에 저장된 동영상의 누락된 표지를 채우고 기존 로컬 게시물 전체의 연합 타임라인 공개를 허용하거나 금지할 수 있습니다. 관리자 패널은 8개 언어를 지원합니다. 공유하려면 서버 전체의 연합 게시 설정을 활성화해야 합니다.
+
+**클라이언트 2.7.8**은 서버가 허용할 때 새 게시물의 연합 타임라인 공개 옵션을 기본으로 선택합니다. 이 서버에만 게시하려면 선택을 해제하세요. 텍스트 모양이 활성화되어 있고 잠겨 있으면 프로필의 메시지 개인정보 보호 항목에 빨간 테두리가 표시됩니다. 안내를 닫거나 다시 표시하지 않도록 설정할 수 있습니다.
 
 **2.7.7** 게시물에서 돌아오면 타임라인의 원래 위치가 유지됩니다. 동영상은 게시물을 열 때 다운로드합니다. 목록과 상세 정보는 5분간 캐시를 사용하며 언제든 직접 새로고침할 수 있습니다. 다시 연결해도 저장된 미디어를 재사용합니다. 앱 시작 시 비밀번호를 묻지 않습니다. 텍스트 모양 잠금은 ‘메시지 개인정보 보호’에서 해제하세요.
 

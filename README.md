@@ -5,9 +5,11 @@
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.7.7-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.7.8-orange)](client/package.json)
 
 **服务端 2.7.8** 在管理后台新增「时间线维护」。可以批量补齐本地视频缺失的封面，并统一允许或禁止现有本服贴文公开到跨服时间线。后台支持八种语言。跨服公开仍受服务器发布总开关控制。
+
+**客户端 2.7.8** 服务器允许跨服发布时，新建时间线贴文默认勾选「公开到跨服时间线」，取消勾选即可仅发到本服。文本外观已启用且处于锁定状态时，个人信息页会用红框标出「消息隐私」。可以关闭本次提示，或勾选「下次不再提示」。
 
 **2.7.7** 从贴文详情返回时，时间线会保留原来的阅读位置。列表只加载封面，打开详情后才下载视频。列表和详情缓存五分钟内可直接复用，也可手动刷新。已缓存的媒体在重连后仍可使用。启动时不再弹出文本外观密码提示，需要时请到「消息隐私」手动解锁。
 
