@@ -304,4 +304,4 @@ Profile reads the text appearance state on entry and listens for the existing pr
 
 ## 2.8.0 video cover selection
 
-The admin scan accepts legacy upload URLs and absolute URLs that resolve to validated local upload keys, without fetching the URL host. It checks local covers even when the video file is missing. Replacements and clearing use the same compare-and-set update. A confirmed black cover is detached if no replacement can be generated. The client inspects decoded frames on a canvas, tries randomized timestamps followed by a bounded sweep, and uploads only a usable JPEG.
+The admin scan accepts legacy upload URLs and absolute URLs that resolve to validated local upload keys, without fetching the URL host. It checks local covers even when the video file is missing. Replacements and clearing use the same compare-and-set update. A confirmed black cover is detached if no replacement can be generated. After a successful update, the server checks media and avatar references before deleting the obsolete permanent cover image. The client inspects decoded frames on a canvas, tries randomized timestamps followed by a bounded sweep, and uploads only a usable JPEG.

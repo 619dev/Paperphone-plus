@@ -624,7 +624,9 @@ mod tests {
                 .unwrap();
         let video_url = format!("/api/files/permanent/{file}");
         let black_url = format!("/api/files/permanent/{black_video}");
-        let old_cover = format!("https://paper.example.org/api/files/permanent/{black_cover}?v=1");
+        let old_cover = format!("/api/files/permanent/{black_cover}");
+        // Both URL forms refer to the same local JPEG created above.
+        let legacy_cover = format!("https://paper.example.org{old_cover}?v=1");
         let good_url = format!("/api/files/permanent/{good_cover}");
         for (url, kind, cover) in [
             (video_url.as_str(), "video", None),
@@ -632,7 +634,7 @@ mod tests {
             (video_url.as_str(), "video", Some(good_url.as_str())),
             (video_url.as_str(), "image", None),
             ("https://another.example/video.mp4", "video", None),
-            (black_url.as_str(), "video", Some(old_cover.as_str())),
+            (black_url.as_str(), "video", Some(legacy_cover.as_str())),
         ] {
             sqlx::query("INSERT INTO timeline_media (post_id, url, media_type, thumbnail) VALUES (?, ?, ?, ?)")
                 .bind(post).bind(url).bind(kind).bind(cover).execute(&db).await.unwrap();
@@ -691,6 +693,8 @@ mod tests {
         }
         assert_eq!(covers[2].as_deref(), Some(good_url.as_str()));
         assert_eq!(covers[3..], [None, None, None]);
+        assert!(!test_uploads.join("permanent").join(&black_cover).exists());
+        assert!(test_uploads.join("permanent").join(&good_cover).exists());
         let (_, feed) = call(&app, "GET", "/federation/v1/timeline", "", Value::Null).await;
         let public_post = feed
             .as_array()

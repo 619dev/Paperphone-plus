@@ -138,7 +138,7 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
         }
         for (id, url, thumbnail) in batch {
             cursor = id;
-            let cover = match repair_video(
+            let (cover, old_black) = match repair_video(
                 &root,
                 &url,
                 thumbnail.as_deref(),
@@ -146,19 +146,19 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
             )
             .await
             {
-                Ok(CoverAction::Replace(cover)) => cover,
-                Ok(CoverAction::RemoveBlack) => {
+                Ok(CoverAction::Replace(cover, old_black)) => (cover, old_black),
+                Ok(CoverAction::RemoveBlack(path)) => {
                     let result = sqlx::query(update)
                         .bind(None::<String>)
                         .bind(id)
                         .bind(&thumbnail)
                         .execute(&state.db)
                         .await?;
-                    let mut progress = COVER_REPAIR.lock().unwrap();
                     if result.rows_affected() == 1 {
-                        progress.unresolved += 1;
+                        remove_unused_cover(state, &output_dir, &path).await?;
+                        COVER_REPAIR.lock().unwrap().unresolved += 1;
                     } else {
-                        progress.skipped += 1;
+                        COVER_REPAIR.lock().unwrap().skipped += 1;
                     }
                     continue;
                 }
@@ -187,6 +187,9 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
                 .await;
             match saved {
                 Ok(result) if result.rows_affected() == 1 => {
+                    if let Some(old) = old_black {
+                        remove_unused_cover(state, &output_dir, &old).await?;
+                    }
                     COVER_REPAIR.lock().unwrap().repaired += 1
                 }
                 Ok(_) => {
@@ -272,10 +275,60 @@ async fn local_upload(root: &Path, url: &str, legacy_base: Option<&str>) -> Opti
     None
 }
 
+// Only retire verified black images after the conditional database update succeeds.
+// Match the filename across URL variants, including absolute URLs and query strings.
+async fn remove_unused_cover(
+    state: &AppState,
+    directory: &Path,
+    path: &Path,
+) -> Result<(), sqlx::Error> {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return Ok(());
+    };
+    if path.parent() != Some(directory)
+        || !matches!(
+            path.extension()
+                .and_then(|ext| ext.to_str())
+                .map(str::to_ascii_lowercase)
+                .as_deref(),
+            Some("jpg" | "jpeg" | "png" | "webp")
+        )
+    {
+        return Ok(());
+    }
+    let referenced: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM (
+            SELECT 1 FROM timeline_media WHERE INSTR(url, ?) OR INSTR(thumbnail, ?)
+            UNION ALL SELECT 1 FROM moment_videos WHERE INSTR(url, ?) OR INSTR(thumbnail, ?)
+            UNION ALL SELECT 1 FROM moment_images WHERE INSTR(url, ?)
+            UNION ALL SELECT 1 FROM users WHERE INSTR(avatar, ?)
+            UNION ALL SELECT 1 FROM `groups` WHERE INSTR(avatar, ?)
+            LIMIT 1
+        ) AS refs",
+    )
+    .bind(name)
+    .bind(name)
+    .bind(name)
+    .bind(name)
+    .bind(name)
+    .bind(name)
+    .bind(name)
+    .fetch_one(&state.db)
+    .await?;
+    if referenced == 0 {
+        if let Err(error) = fs::remove_file(path).await {
+            if error.kind() != io::ErrorKind::NotFound {
+                tracing::warn!(%error, "Failed to retire unused black cover");
+            }
+        }
+    }
+    Ok(())
+}
+
 enum CoverAction {
     Skip,
-    Replace(Vec<u8>),
-    RemoveBlack,
+    Replace(Vec<u8>, Option<PathBuf>),
+    RemoveBlack(PathBuf),
 }
 
 async fn repair_video(
@@ -284,7 +337,7 @@ async fn repair_video(
     thumbnail: Option<&str>,
     legacy_base: Option<&str>,
 ) -> io::Result<CoverAction> {
-    let mut black = false;
+    let mut black = None;
     if let Some(cover) = thumbnail.filter(|url| !url.trim().is_empty()) {
         if upload_file(cover, legacy_base).is_none() {
             return Ok(CoverAction::Skip);
@@ -293,22 +346,18 @@ async fn repair_video(
             if cover_is_usable(&path).await? {
                 return Ok(CoverAction::Skip);
             }
-            black = true;
+            black = Some(path);
         }
     }
     let Some(video) = local_upload(root, url, legacy_base).await else {
-        return Ok(if black {
-            CoverAction::RemoveBlack
-        } else {
-            CoverAction::Skip
-        });
+        return Ok(black.map_or(CoverAction::Skip, CoverAction::RemoveBlack));
     };
-    match make_cover(&video).await {
-        Ok(cover) => Ok(CoverAction::Replace(cover)),
-        Err(error) if black && error.kind() != io::ErrorKind::NotFound => {
-            Ok(CoverAction::RemoveBlack)
+    match (make_cover(&video).await, black) {
+        (Ok(cover), old) => Ok(CoverAction::Replace(cover, old)),
+        (Err(error), Some(old)) if error.kind() != io::ErrorKind::NotFound => {
+            Ok(CoverAction::RemoveBlack(old))
         }
-        Err(error) => Err(error),
+        (Err(error), _) => Err(error),
     }
 }
 

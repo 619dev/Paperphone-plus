@@ -6,6 +6,8 @@ All notable changes and new features are recorded here. Historical entries below
 
 ## 2.8.0 (2026-12-14)
 
+- Remove obsolete black cover images from permanent storage after checking for shared references.
+- 清理永久上传目录中已无其他引用的旧黑屏封面图片。
 - Rescan existing timeline video covers, support legacy local URLs, and remove confirmed black covers when no usable replacement is found.
 - Use non-black cover selection for new Timeline and Moments video uploads. Publish without a cover when the search finds no usable frame.
 - 重扫已有视频封面，兼容旧上传地址。确认封面黑屏且找不到替代画面时清除封面引用。
