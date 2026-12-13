@@ -7,6 +7,7 @@ use std::{
 };
 
 use axum::{extract::State, http::HeaderMap, Json};
+use rand::random;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::{fs, process::Command, time::timeout};
@@ -34,7 +35,11 @@ static COVER_REPAIR: Mutex<CoverRepair> = Mutex::new(CoverRepair {
     unresolved: 0,
 });
 
-const MISSING_COVER: &str = "media_type = 'video' AND (thumbnail IS NULL OR TRIM(thumbnail) = '')";
+const VIDEO_FORMATS: &str = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,ogv,ogg";
+const COVER_FORMATS: &str =
+    "image2,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe,gif,avif,heif,mov,ico,mjpeg";
+const DARK_PIXEL: u8 = 24;
+const BLACK_PERCENT: usize = 98;
 
 pub(super) async fn status(
     State(state): State<Arc<AppState>>,
@@ -117,12 +122,13 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
         sqlx::query_scalar("SELECT COALESCE(MAX(id), CAST(0 AS UNSIGNED)) FROM timeline_media")
             .fetch_one(&state.db)
             .await?;
-    let scan = format!("SELECT id, url FROM timeline_media WHERE id > ? AND id <= ? AND {MISSING_COVER} ORDER BY id LIMIT 100");
-    let update =
-        format!("UPDATE timeline_media SET thumbnail = ? WHERE id = ? AND {MISSING_COVER}");
+    let scan = "SELECT id, url, thumbnail FROM timeline_media
+                WHERE id > ? AND id <= ? AND media_type = 'video' ORDER BY id LIMIT 100";
+    let update = "UPDATE timeline_media SET thumbnail = ? WHERE id = ? AND media_type = 'video'
+                  AND CAST(thumbnail AS BINARY) <=> CAST(? AS BINARY)";
     let mut cursor = 0;
     loop {
-        let batch: Vec<(u64, String)> = sqlx::query_as(&scan)
+        let batch: Vec<(u64, String, Option<String>)> = sqlx::query_as(scan)
             .bind(cursor)
             .bind(last_id)
             .fetch_all(&state.db)
@@ -130,9 +136,16 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
         if batch.is_empty() {
             break;
         }
-        for (id, url) in batch {
+        for (id, url, thumbnail) in batch {
             cursor = id;
-            let cover = match make_cover(&root, &url, state.config.r2_public_url.as_deref()).await {
+            let cover = match repair_video(
+                &root,
+                &url,
+                thumbnail.as_deref(),
+                state.config.r2_public_url.as_deref(),
+            )
+            .await
+            {
                 Ok(Some(cover)) => cover,
                 Ok(None) => {
                     COVER_REPAIR.lock().unwrap().skipped += 1;
@@ -151,9 +164,10 @@ async fn repair_covers(state: &AppState) -> Result<(), Box<dyn std::error::Error
                 let _ = fs::remove_file(&path).await;
                 return Err(error.into());
             }
-            let saved = sqlx::query(&update)
+            let saved = sqlx::query(update)
                 .bind(format!("/api/files/permanent/{name}"))
                 .bind(id)
+                .bind(&thumbnail)
                 .execute(&state.db)
                 .await;
             match saved {
@@ -211,7 +225,7 @@ fn upload_file<'a>(url: &'a str, legacy_base: Option<&str>) -> Option<(&'static 
     Some((class, name))
 }
 
-async fn local_video(root: &Path, url: &str, legacy_base: Option<&str>) -> Option<PathBuf> {
+async fn local_upload(root: &Path, url: &str, legacy_base: Option<&str>) -> Option<PathBuf> {
     let (class, name) = upload_file(url, legacy_base)?;
     let classes: &[&str] = if class.is_empty() {
         &["permanent", "temporary", ""]
@@ -229,31 +243,53 @@ async fn local_video(root: &Path, url: &str, legacy_base: Option<&str>) -> Optio
     None
 }
 
-async fn make_cover(
+async fn repair_video(
     root: &Path,
     url: &str,
+    thumbnail: Option<&str>,
     legacy_base: Option<&str>,
 ) -> io::Result<Option<Vec<u8>>> {
-    let Some(path) = local_video(root, url, legacy_base).await else {
+    let Some(video) = local_upload(root, url, legacy_base).await else {
         return Ok(None);
     };
+    if let Some(cover) = thumbnail.filter(|url| !url.trim().is_empty()) {
+        // Preserve URLs we cannot establish are local uploads.
+        if upload_file(cover, legacy_base).is_none() {
+            return Ok(None);
+        }
+        if let Some(path) = local_upload(root, cover, legacy_base).await {
+            if cover_is_usable(&path).await? {
+                return Ok(None);
+            }
+        }
+    }
+    make_cover(&video).await.map(Some)
+}
+
+fn ffmpeg() -> Command {
+    let mut command = Command::new("ffmpeg");
+    command
+        .args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-threads",
+            "1",
+            "-filter_threads",
+            "1",
+            "-protocol_whitelist",
+            "file",
+        ])
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    command
+}
+
+async fn cover_is_usable(path: &Path) -> io::Result<bool> {
     let output = timeout(
-        Duration::from_secs(30),
-        Command::new("ffmpeg")
-            .args([
-                "-nostdin",
-                "-v",
-                "error",
-                "-threads",
-                "1",
-                "-filter_threads",
-                "1",
-                "-protocol_whitelist",
-                "file",
-                "-format_whitelist",
-                "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,ogv,ogg",
-                "-i",
-            ])
+        Duration::from_secs(5),
+        ffmpeg()
+            .args(["-format_whitelist", COVER_FORMATS, "-i"])
             .arg(path)
             .args([
                 "-map",
@@ -261,22 +297,122 @@ async fn make_cover(
                 "-frames:v",
                 "1",
                 "-vf",
-                "scale=640:640:force_original_aspect_ratio=decrease",
-                "-c:v",
-                "mjpeg",
+                "scale=64:64,format=gray",
                 "-threads",
                 "1",
                 "-f",
-                "image2pipe",
+                "rawvideo",
                 "pipe:1",
             ])
+            .output(),
+    )
+    .await??;
+    if !output.status.success() || output.stdout.len() != 64 * 64 {
+        return Err(io::Error::other(
+            "ffmpeg could not inspect the existing cover",
+        ));
+    }
+    let dark = output
+        .stdout
+        .iter()
+        .filter(|&&pixel| pixel < DARK_PIXEL)
+        .count();
+    Ok(dark * 100 < output.stdout.len() * BLACK_PERCENT)
+}
+
+async fn video_duration(path: &Path) -> Option<f64> {
+    let output = timeout(
+        Duration::from_secs(5),
+        Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file",
+                "-format_whitelist",
+                VIDEO_FORMATS,
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=nw=1:nk=1",
+            ])
+            .arg(path)
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .output(),
     )
-    .await??;
-    if !output.status.success() || output.stdout.is_empty() {
-        return Err(io::Error::other("ffmpeg did not produce a video frame"));
+    .await
+    .ok()?
+    .ok()?;
+    let duration: f64 = std::str::from_utf8(&output.stdout)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    (output.status.success() && duration.is_finite() && duration > 0.0).then_some(duration)
+}
+
+async fn sample_cover(path: &Path, window: Option<(f64, f64)>) -> io::Result<Option<Vec<u8>>> {
+    // Detect black frames on full-range luma before encoding, using the same
+    // threshold as existing covers. The metadata filter drops black frames.
+    let filter = format!(
+        "scale=640:640:force_original_aspect_ratio=decrease:out_range=full,format=yuvj444p,blackframe=amount=0:threshold={DARK_PIXEL},metadata=mode=select:key=lavfi.blackframe.pblack:function=less:value={BLACK_PERCENT}"
+    );
+    let mut command = ffmpeg();
+    if let Some((start, length)) = window {
+        command.args(["-ss", &format!("{start:.3}"), "-t", &format!("{length:.3}")]);
     }
-    Ok(Some(output.stdout))
+    let output = command
+        .args(["-format_whitelist", VIDEO_FORMATS, "-i"])
+        .arg(path)
+        .args([
+            "-map",
+            "0:V:0",
+            "-frames:v",
+            "1",
+            "-vf",
+            &filter,
+            "-c:v",
+            "mjpeg",
+            "-pix_fmt",
+            "yuvj444p",
+            "-threads",
+            "1",
+            "-f",
+            "image2pipe",
+            "pipe:1",
+        ])
+        .output()
+        .await?;
+    Ok((output.status.success() && !output.stdout.is_empty()).then_some(output.stdout))
+}
+
+async fn make_cover(path: &Path) -> io::Result<Vec<u8>> {
+    timeout(Duration::from_secs(45), async {
+        let sample = |window| async move {
+            match timeout(Duration::from_secs(3), sample_cover(path, Some(window))).await {
+                Ok(result) => result,
+                Err(_) => Ok(None),
+            }
+        };
+        if let Some(cover) = sample((0.0, 0.001)).await? {
+            return Ok(cover);
+        }
+        if let Some(duration) = video_duration(path).await {
+            // Spread random seeks across the video so a long black intro or outro
+            // does not make every attempt land in the same part of the file.
+            for segment in 0..6 {
+                let start = duration * (f64::from(segment) + random::<f64>()) / 6.0;
+                if let Some(cover) = sample((start, 0.5)).await? {
+                    return Ok(cover);
+                }
+            }
+        }
+        // Look for short scenes missed by random seeks and handle unseekable
+        // formats. The per-video timeout also bounds this sequential fallback.
+        sample_cover(path, None)
+            .await?
+            .ok_or_else(|| io::Error::other("ffmpeg found no usable non-black video frame"))
+    })
+    .await?
 }

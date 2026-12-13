@@ -596,40 +596,48 @@ mod tests {
         }
 
         let file = format!("{}.mp4", uuid::Uuid::new_v4());
-        assert!(tokio::process::Command::new("ffmpeg")
-            .args([
-                "-v",
-                "error",
-                "-f",
-                "lavfi",
-                "-i",
-                "color=blue:size=32x32",
-                "-frames:v",
-                "1",
-                "-c:v",
-                "mpeg4"
-            ])
-            .arg(test_uploads.join("permanent").join(&file))
-            .status()
-            .await
-            .unwrap()
-            .success());
+        let black_video = format!("{}.mp4", uuid::Uuid::new_v4());
+        let black_cover = format!("{}.jpg", uuid::Uuid::new_v4());
+        let good_cover = format!("{}.jpg", uuid::Uuid::new_v4());
+        for (name, source, encoder) in [
+            (
+                &file,
+                "color=black:s=32x32:d=1[a];color=red:s=32x32:d=1[b];[a][b]concat=n=2:v=1:a=0",
+                "mpeg4",
+            ),
+            (&black_video, "color=black:s=32x32:d=0.5", "mpeg4"),
+            (&black_cover, "color=black:s=32x32:d=0.04", "mjpeg"),
+            (&good_cover, "color=red:s=32x32:d=0.04", "mjpeg"),
+        ] {
+            assert!(tokio::process::Command::new("ffmpeg")
+                .args(["-v", "error", "-f", "lavfi", "-i", source, "-c:v", encoder])
+                .arg(test_uploads.join("permanent").join(name))
+                .status()
+                .await
+                .unwrap()
+                .success());
+        }
         let post: u64 =
             sqlx::query_scalar("SELECT id FROM timeline_posts WHERE text_content = 'public'")
                 .fetch_one(&db)
                 .await
                 .unwrap();
         let video_url = format!("/api/files/permanent/{file}");
+        let black_url = format!("/api/files/permanent/{black_video}");
+        let old_cover = format!("/api/files/permanent/{black_cover}");
+        let good_url = format!("/api/files/permanent/{good_cover}");
         for (url, kind, cover) in [
             (video_url.as_str(), "video", None),
-            (video_url.as_str(), "video", Some("/existing.jpg")),
+            (video_url.as_str(), "video", Some(old_cover.as_str())),
+            (video_url.as_str(), "video", Some(good_url.as_str())),
             (video_url.as_str(), "image", None),
             ("https://another.example/video.mp4", "video", None),
+            (black_url.as_str(), "video", None),
         ] {
             sqlx::query("INSERT INTO timeline_media (post_id, url, media_type, thumbnail) VALUES (?, ?, ?, ?)")
                 .bind(post).bind(url).bind(kind).bind(cover).execute(&db).await.unwrap();
         }
-        for expected in [1, 0] {
+        for (expected, skipped) in [(2, 2), (0, 4)] {
             let (status, _) = call(
                 &app,
                 "POST",
@@ -659,7 +667,8 @@ mod tests {
             .unwrap();
             assert_eq!(progress["failed"], false, "{progress}");
             assert_eq!(progress["repaired"], expected);
-            assert_eq!(progress["skipped"], 1);
+            assert_eq!(progress["skipped"], skipped);
+            assert_eq!(progress["unresolved"], 1);
         }
         let covers: Vec<Option<String>> = sqlx::query_scalar(
             "SELECT thumbnail FROM timeline_media WHERE post_id = ? ORDER BY id",
@@ -669,12 +678,19 @@ mod tests {
         .await
         .unwrap();
         let cover = covers[0].as_deref().unwrap();
-        let jpeg = tokio::fs::read(test_uploads.join(cover.strip_prefix("/api/files/").unwrap()))
-            .await
-            .unwrap();
-        assert!(jpeg.starts_with(&[0xff, 0xd8]));
-        assert_eq!(covers[1].as_deref(), Some("/existing.jpg"));
-        assert_eq!(covers[2..], [None, None]);
+        for repaired in &covers[..2] {
+            let url = repaired.as_deref().unwrap();
+            assert_ne!(url, old_cover);
+            let jpeg = tokio::fs::read(test_uploads.join(url.strip_prefix("/api/files/").unwrap()))
+                .await
+                .unwrap();
+            let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+            assert!(image
+                .pixels()
+                .all(|pixel| pixel[0] > 200 && pixel[1] < 30 && pixel[2] < 30));
+        }
+        assert_eq!(covers[2].as_deref(), Some(good_url.as_str()));
+        assert_eq!(covers[3..], [None, None, None]);
         let (_, feed) = call(&app, "GET", "/federation/v1/timeline", "", Value::Null).await;
         let public_post = feed
             .as_array()

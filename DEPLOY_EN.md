@@ -146,11 +146,11 @@ Upgrading from 2.7.2 requires no new database migration or environment variable.
 
 Open a video post and return. Check the scroll position and network requests after reconnecting. Media may need to download again if both stores are unavailable or full. Text appearance remains locked at startup until the user unlocks it in Message privacy.
 
-## Server 2.7.8 upgrade and timeline maintenance
+## Server 2.7.9 upgrade and timeline maintenance
 
-Rebuild and deploy the server image using the existing MySQL database, uploads volume and Nginx configuration. The Docker image includes FFmpeg. For a standalone binary, make `ffmpeg` available on the service account's `PATH` and give it write access to `UPLOAD_DIR/permanent`.
+Rebuild and deploy the server image using the existing MySQL database, uploads volume and Nginx configuration. The Docker image includes FFmpeg. For a standalone binary, make `ffmpeg` and `ffprobe` available on the service account's `PATH` and give it write access to `UPLOAD_DIR/permanent`.
 
-Sign in to the admin panel and open **Timeline maintenance**. Cover repair reads videos from the uploads volume in batches and writes JPEGs to permanent storage. The page shows repaired, skipped and failed extraction counts. External URLs and missing local files are skipped. Unreadable videos count as extraction failures. You can retry an interrupted job and keep covers already saved.
+In **Timeline maintenance**, select **Repair video covers**. The background job fills missing covers and replaces black covers on locally stored videos. After a black opening, it samples later timestamps and scans sequentially if necessary. Repaired covers get new JPEG URLs. Unreadable videos and runs that find no usable frame count as extraction failures. Valid covers are kept, and videos unavailable locally are skipped. Retry interrupted runs and refresh the timeline to see the results.
 
 Both visibility actions require confirmation and apply to existing local posts. With `FEDERATION_PUBLISH_TIMELINE=true`, allowing publication also lets peers read older posts. Disallowing publication removes posts from this server's federation feed. Copies already stored by peers are subject to their own cache policies.
 

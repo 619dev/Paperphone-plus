@@ -7,6 +7,8 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 
 [![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
 
+**Server 2.7.9** fills missing video covers and replaces black covers. If the opening frame is black, repair samples later timestamps and falls back to a time-limited sequential scan.
+
 **Server 2.7.8** adds Timeline maintenance to the admin panel. Administrators can fill missing covers for locally stored videos and allow or disallow all existing local posts on federated timelines. The panel supports eight languages. Sharing still requires server-wide federation publishing to be enabled.
 
 **Client 2.7.8** checks “Publish to federated timelines” by default when the server allows it. Clear the checkbox to publish locally. When text appearance is enabled and locked, Profile highlights Message privacy in red. You can dismiss the reminder or opt out of future reminders.

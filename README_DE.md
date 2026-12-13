@@ -7,6 +7,8 @@ Eine WeChat-ähnliche Ende-zu-Ende-verschlüsselte Instant-Messaging-App mit zus
 
 [![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
 
+**Server 2.7.9** ergänzt fehlende Video-Vorschaubilder und ersetzt schwarze Vorschaubilder. Bei einem schwarzen Anfangsbild prüft die Reparatur zufällige spätere Zeitpunkte und sucht bei Bedarf für begrenzte Zeit Bild für Bild.
+
 **Server 2.7.8** ergänzt die Verwaltung um „Chronik verwalten“. Die Verwaltung kann fehlende Vorschaubilder für lokal gespeicherte Videos ergänzen und alle bestehenden lokalen Beiträge für föderierte Chroniken freigeben oder sperren. Die Oberfläche unterstützt acht Sprachen. Für die Freigabe muss die serverweite Veröffentlichung aktiviert sein.
 
 **Client 2.7.8** wählt beim Erstellen eines Beitrags die Veröffentlichung in föderierten Chroniken standardmäßig aus, sofern der Server sie erlaubt. Deaktiviere das Kontrollkästchen für einen lokalen Beitrag. Bei aktivierter und gesperrter Textdarstellung markiert das Profil den Nachrichtenschutz rot. Der Hinweis kann geschlossen oder dauerhaft ausgeblendet werden.

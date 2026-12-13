@@ -7,6 +7,8 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 
 [![Version](https://img.shields.io/badge/Versión-2.7.8-orange)](client/package.json)
 
+**Servidor 2.7.9** añade las portadas de vídeo que faltan y sustituye las portadas negras. Si el primer fotograma es negro, prueba puntos posteriores al azar y, si hace falta, recorre el vídeo de forma secuencial durante un tiempo limitado.
+
 **Servidor 2.7.8** añade el mantenimiento de la cronología al panel de administración. Permite completar las portadas que faltan en vídeos almacenados localmente y permitir o bloquear todas las publicaciones locales existentes en cronologías federadas. El panel está disponible en ocho idiomas. Compartir requiere activar la publicación federada en el servidor.
 
 **Cliente 2.7.8** activa por defecto la publicación en cronologías federadas cuando el servidor la permite. Desmarca la casilla para publicar solo en este servidor. Si la apariencia del texto está activada y bloqueada, el perfil resalta en rojo la privacidad de los mensajes. Puedes cerrar el aviso o desactivarlo para futuras visitas.

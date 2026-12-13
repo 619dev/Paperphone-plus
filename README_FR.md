@@ -7,6 +7,8 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 
 [![Version](https://img.shields.io/badge/Version-2.7.8-orange)](client/package.json)
 
+**Serveur 2.7.9** complète les couvertures vidéo manquantes et remplace les couvertures noires. Si la première image est noire, la réparation essaie des positions ultérieures au hasard, puis parcourt la vidéo dans la limite du temps imparti si nécessaire.
+
 **Serveur 2.7.8** ajoute la maintenance du fil à l’interface d’administration. Elle permet de générer les couvertures manquantes des vidéos stockées localement et d’autoriser ou d’interdire la diffusion de toutes les publications locales existantes dans les fils fédérés. L’interface prend en charge huit langues. La diffusion nécessite l’activation de la publication fédérée sur le serveur.
 
 **Client 2.7.8** coche par défaut la publication dans les fils fédérés lorsque le serveur l’autorise. Décochez la case pour publier uniquement sur ce serveur. Si l’apparence du texte est activée et verrouillée, le profil encadre en rouge la confidentialité des messages. Vous pouvez fermer le rappel ou choisir de ne plus l’afficher.

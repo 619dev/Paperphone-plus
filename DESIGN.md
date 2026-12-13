@@ -290,9 +290,9 @@ Reuse account-scoped list and detail snapshots for five minutes. Manual refresh 
 
 Unlock text appearance only on request in Message privacy. Keep the password in memory and retain the background lock timer. The profile footer uses the version from `client/package.json`.
 
-## Server 2.7.8 timeline maintenance
+## Server 2.7.9 timeline maintenance
 
-The authenticated admin router exposes timeline cover repair status and starts one background repair per server process. Each run scans missing video thumbnails in ID order up to the highest media ID at job start. FFmpeg reads files from the local upload volume using a bounded execution time and generates one JPEG per video. The server stores it under a unique permanent upload path and saves the thumbnail only if the media still exists and has no cover. Reruns keep previously saved covers.
+The authenticated admin router exposes timeline cover repair status and starts one background repair per server process. Each run scans video media in ID order up to the highest media ID at job start. It checks local covers for black frames using pixel luminance. When repair is needed, FFmpeg rejects black frames, tests randomized timestamps spread over the video, and falls back to an execution-time-bounded sequential scan. The server stores the selected JPEG at a unique permanent upload URL and updates the media row only if the inspected thumbnail value still matches.
 
 The visibility action updates the `timeline_posts.federate` flag for existing local posts. The federation export continues to check the global publishing setting and respect author anonymity.
 

@@ -190,9 +190,9 @@ From `client`, run `npm run test:media-cache` and `npm run test:timeline`. The t
 
 On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.7.7`. Open local and federated posts repeatedly, return during a video download, reconnect, and check for white screens or repeated downloads. Test manual refresh and reopening after five minutes. With text appearance enabled, restart the app, confirm no password dialog appears, unlock in Message privacy and verify the configured background lock still applies.
 
-## Server 2.7.8 timeline maintenance acceptance
+## Server 2.7.9 timeline maintenance acceptance
 
-On a disposable server with FFmpeg, use the admin panel's Timeline maintenance page. Seed a local video without a cover, a video with an existing cover, and a missing or external video URL. Start repair and reload the page while it runs. Verify that only the local video without a cover receives a JPEG and that a second run reports zero new covers. Switch through all eight admin languages and check the actions, confirmations and result messages.
+On a disposable server with FFmpeg, use the admin panel's Timeline maintenance page. Seed a video with a black intro and visible frames later. Use it in posts with no cover, a black JPEG, and a usable JPEG. Also seed a completely black video and a missing or external video URL. Start repair and reload the page while it runs. Verify that the missing and black covers get new JPEGs showing visible frames, the usable JPEG keeps its URL, and a second run reports zero repairs. The completely black video should count as an extraction failure. Switch through all eight admin languages and check the actions, confirmations and result messages.
 
 With federation publishing enabled on the test server, confirm both visibility actions and check `/federation/v1/timeline` after each operation. Verify that an anonymous post remains anonymous and that the local timeline keeps the same posts. Start the test server with publication disabled and verify the admin warning and the disabled federation endpoint.
 

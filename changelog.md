@@ -4,6 +4,11 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## Server / 服务端 2.7.9 (2026-12-14)
+
+- Repair missing and black timeline video covers. Sample later frames at random and fall back to a time-limited sequential scan.
+- 修复时间线视频缺失和黑屏封面。随机抽取后续画面，必要时在限时内顺序扫描。
+
 ## Client / 客户端 2.7.8 (2026-12-14)
 
 - Select federated visibility by default for new timeline posts when server publishing is enabled.
