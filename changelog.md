@@ -4,6 +4,16 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## 2.7.7 (2026-12-13)
+
+- Restore the timeline position on screen and system back navigation. Reuse list and detail snapshots for five minutes and offer manual refresh.
+- Load covers in the feed, cancel unused downloads, and reuse cached media across reconnects. Fall back to IndexedDB when Cache Storage is unavailable.
+- Move text appearance unlocking to Message privacy and keep automatic locking. The profile footer now reads the client package version.
+
+- 从贴文详情点返回或使用系统返回时恢复原阅读位置。列表和详情缓存五分钟内可复用，支持手动刷新。
+- 时间线仅加载封面，离开时取消无人使用的下载。重连后复用本地媒体，Cache Storage 不可用时改用 IndexedDB。
+- 取消启动时的文本外观密码提示，保留「消息隐私」手动解锁和自动锁定。个人信息页底部自动显示客户端包版本。
+
 ## 2.7.2
 
 - Manage timeline sources in the admin dashboard and show enabled sources automatically.

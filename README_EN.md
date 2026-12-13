@@ -5,7 +5,9 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
+
+**2.7.7** Returning from a post restores your place in the timeline. The feed loads covers and waits until you open a post to download its video. Lists and post details are reused for five minutes, with manual refresh available anytime. Cached media survives reconnects. To unlock text appearance, open Message privacy. The app no longer prompts at startup.
 
 **2.7.2** Administrators manage timeline sources and clients display enabled servers automatically. Search Contacts for `bob1@example.com`, send a friend request, and exchange end-to-end encrypted private text after acceptance. Group owners can invite remote friends or create a federated QR code. Everyone uses the existing group conversation and a shared roster of up to 2,000 members. Group images, videos, voice messages, and files are encrypted before upload. Voice and video calls are restricted to local members. [Deployment guide](DEPLOY_EN.md#federated-friends-and-groups)
 

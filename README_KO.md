@@ -5,7 +5,9 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.7.7-orange)](client/package.json)
+
+**2.7.7** 게시물에서 돌아오면 타임라인의 원래 위치가 유지됩니다. 동영상은 게시물을 열 때 다운로드합니다. 목록과 상세 정보는 5분간 캐시를 사용하며 언제든 직접 새로고침할 수 있습니다. 다시 연결해도 저장된 미디어를 재사용합니다. 앱 시작 시 비밀번호를 묻지 않습니다. 텍스트 모양 잠금은 ‘메시지 개인정보 보호’에서 해제하세요.
 
 **2.7.2** 관리 화면에서 활성화한 타임라인 서버가 클라이언트에 자동으로 표시됩니다. 연락처에서 `bob1@example.com`을 검색해 친구 요청을 보내고, 수락되면 종단 간 암호화된 개인 문자 메시지를 주고받을 수 있습니다. 그룹 소유자는 다른 서버의 친구를 초대하거나 서버 간 QR 코드를 만들 수 있습니다. 기존 그룹 채팅과 최대 2,000명의 공용 구성원 목록을 사용합니다. 그룹 이미지, 동영상, 음성 메시지, 파일은 업로드 전에 암호화됩니다. 음성·영상 통화는 같은 서버의 구성원만 이용할 수 있습니다. [영문 배포 안내](DEPLOY_EN.md#federated-friends-and-groups)
 

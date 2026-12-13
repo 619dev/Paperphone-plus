@@ -205,6 +205,7 @@ export const en: Record<string, string> = {
   'timeline.federation_unavailable': "Timeline unavailable or server not enabled.",
   'timeline.federate_post': "Publish to federated timelines",
   'timeline.load_more': "Load more",
+  'timeline.refresh': 'Refresh',
   'timeline.title': 'Timeline',
   'timeline.post': 'Post',
   'timeline.anonymous': 'Anonymous',

@@ -26,10 +26,10 @@ async function run() {
   assert.equal(count, 1, 'concurrent consumers share one download')
   await cachedMediaBlob('/a.jpg')
   assert.equal(count, 1, 'navigation reads persistent storage')
-  events.online()
+  events.online?.()
   await cachedMediaBlob('/a.jpg')
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(count, 2, 'reconnect revalidates once')
+  assert.equal(count, 1, 'reconnect preserves cached bytes')
   global.fetch = async () => { throw new Error('offline') }
   assert.equal(await (await cachedMediaBlob('/a.jpg')).text(), 'original bytes')
   values.set('user', '{"id":"bob"}')
@@ -37,6 +37,21 @@ async function run() {
   global.caches.open = async () => { throw new Error('unavailable') }
   global.fetch = async () => new Response('fallback')
   assert.equal(await (await cachedMediaBlob('/b.jpg')).text(), 'fallback')
-  console.log('PASS: persistent media cache, download deduplication, reconnect refresh, offline fallback, account isolation and unavailable storage')
+  const first = new AbortController()
+  const last = new AbortController()
+  let started
+  const ready = new Promise(resolve => { started = resolve })
+  global.fetch = async (_, { signal }) => {
+    started(signal)
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(Error('cancelled'))))
+  }
+  const transfers = [first, last].map(c => cachedMediaBlob('/movie', undefined, c.signal))
+  const signal = await ready
+  first.abort()
+  assert.equal(signal.aborted, false, 'another viewer still needs the movie')
+  last.abort()
+  assert.equal(signal.aborted, true, 'leaving the last viewer cancels the transfer')
+  await Promise.all(transfers.map(task => assert.rejects(task, /cancelled/)))
+  console.log('PASS: persistent media cache, download deduplication, reconnect reuse, offline fallback, account isolation and unavailable storage')
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

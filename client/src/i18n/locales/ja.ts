@@ -95,6 +95,7 @@ export const ja: Record<string, string> = {
   'timeline.federation_unavailable': "タイムラインが利用できないか、サーバーが無効です。",
   'timeline.federate_post': "連合タイムラインに公開",
   'timeline.load_more': "もっと見る",
+  'timeline.refresh': '更新',
   'timeline.title': 'タイムライン', 'timeline.post': '投稿', 'timeline.anonymous': '匿名',
   'timeline.new_post': '新しい投稿', 'timeline.write_something': '考えを共有...', 'timeline.empty': 'まだ投稿がありません', 'timeline.detail': '投稿詳細', 'timeline.comments': 'コメント', 'timeline.write_comment': 'コメントを書く...', 'timeline.add_images': '画像を追加', 'timeline.add_video': '動画を追加', 'timeline.posting_anonymous': '匿名で投稿', 'timeline.posting_public': '公開投稿', 'timeline.anon_desc': '他の人にはあなたの身元が見えません', 'timeline.public_desc': 'ニックネームとアバターが表示されます', 'timeline.text_too_long': 'テキストは2048文字までです', 'timeline.video_too_long': '動画は10分までです', 'timeline.upload_failed': 'アップロード失敗', 'timeline.publish_failed': '投稿失敗',
   'friend.remark': '友達のメモ名', 'friend.remark_placeholder': 'メモ名を設定', 'friend.no_remark': 'メモなし', 'friend.original_name': '元の名前', 'friend.privacy': 'モーメンツ権限', 'friend.hide_their_moments': '相手のモーメンツを非表示', 'friend.hide_my_moments': '自分のモーメンツを非表示', 'friend.latest_moments': '最新モーメンツ', 'friend.no_moments': 'まだモーメンツがありません', 'friend.has_video': '動画あり',

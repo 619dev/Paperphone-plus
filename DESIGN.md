@@ -254,7 +254,7 @@ marketing-page patterns or copy another company's brand identity.
 
 ## 2.6.6 media interaction
 
-Display avatars and social/chat media from the persistent client cache on repeat views; refresh on page reload or reconnect. Keep the Timeline list mounted while viewing a post and restore its scroll position on return. Show filename, percentage and a native progress bar during image/video uploads; prevent concurrent selection and publishing until uploads finish. Real-time call streams remain live media.
+Display avatars and social/chat media from the persistent client cache on repeat views across reloads and reconnects. Keep the Timeline list mounted while viewing a post and restore its scroll position on return. Show filename, percentage and a native progress bar during image/video uploads; prevent concurrent selection and publishing until uploads finish. Real-time call streams remain live media.
 
 ## 2.6.7 account deletion
 
@@ -281,3 +281,11 @@ Use the regular Contacts and group conversation screens. Locate accounts by `use
 Invitations and owner-generated QR codes converge on the hosting server’s admission path. The host maintains one logical roster of at most 2,000 members, including local accounts and scoped remote group identities. The existing group conversation stores one signed Sender Key ciphertext per message. Membership changes advance the epoch. A client publishes per-recipient encrypted key distributions when it next sends. History and key retrieval enforce the member’s admission epoch. LiveKit eligibility uses only local group membership.
 
 New group media is encrypted before upload. The encrypted Sender Key message carries the file key and descriptor. The receiving client downloads the ciphertext from the uploading instance and decrypts in memory. A cross-server private chat supports text. Keep timeline sources managed by the admin dashboard.
+
+## 2.7.7 timeline navigation and media lifetime
+
+Keep the feed mounted and store the selected post in router history. Capture the scroll offset before opening details. Reserve cover space so image decoding does not shift the grid. Use a play placeholder for videos without thumbnails.
+
+Reuse account-scoped list and detail snapshots for five minutes. Manual refresh bypasses that interval. Media uses an independent cache keyed by account and URL. Share concurrent downloads and cancel a fetch when its last viewer leaves. Cache Storage and IndexedDB hold original bytes. Clearing the offline cache clears both stores.
+
+Unlock text appearance only on request in Message privacy. Keep the password in memory and retain the background lock timer. The profile footer uses the version from `client/package.json`.

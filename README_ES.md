@@ -5,7 +5,9 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Versión-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Versión-2.7.7-orange)](client/package.json)
+
+**2.7.7** Al volver de una publicación, recuperas tu posición en la cronología. Los vídeos se descargan al abrir la publicación. Las listas y los detalles se reutilizan durante cinco minutos y puedes actualizarlos manualmente. Los archivos en caché siguen disponibles al reconectar. Ya no se solicita la contraseña al iniciar la aplicación. Desbloquea la apariencia del texto en «Privacidad de los mensajes».
 
 **2.7.2** La administración habilita las fuentes de la cronología y el cliente las muestra automáticamente. Busca `bob1@example.com` en Contactos y envía una solicitud de amistad. Tras la aceptación, puedes intercambiar mensajes privados de texto con cifrado de extremo a extremo. Los propietarios pueden invitar a amistades de otros servidores o generar un código QR federado. Todos usan el chat de grupo existente y una lista compartida de hasta 2000 miembros. Las imágenes, los videos, los mensajes de voz y los archivos se cifran antes de subirlos. Las llamadas de voz y video se limitan a los miembros locales. [Guía de despliegue en inglés](DEPLOY_EN.md#federated-friends-and-groups)
 

@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.7.7-orange)](client/package.json)
+
+**2.7.7** 从贴文详情返回时，时间线会保留原来的阅读位置。列表只加载封面，打开详情后才下载视频。列表和详情缓存五分钟内可直接复用，也可手动刷新。已缓存的媒体在重连后仍可使用。启动时不再弹出文本外观密码提示，需要时请到「消息隐私」手动解锁。
 
 **2.7.2** 跨服时间线由管理后台统一配置，客户端自动显示已启用的来源。在通讯录中用 `bob1@example.com` 搜索并添加外服好友，确认后可以端到端加密私聊文字。群主可邀请外服好友，也可生成跨服入群二维码。所有成员在原有群聊入口共享同一份名单，最多 2000 人。群图片、视频、语音消息和文件在上传前加密，群语音和视频通话仅限本服成员。 [部署说明](DEPLOY_CN.md#跨服好友与群聊)
 

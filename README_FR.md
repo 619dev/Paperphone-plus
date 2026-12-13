@@ -5,7 +5,9 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
+
+**2.7.7** En quittant une publication, vous retrouvez votre position dans le fil. Les vidéos se téléchargent à l’ouverture de la publication. Les listes et les détails sont réutilisés pendant cinq minutes et vous pouvez les actualiser à tout moment. Les médias en cache restent disponibles après reconnexion. Le mot de passe n’est plus demandé au démarrage. Déverrouillez l’apparence du texte dans « Confidentialité des messages ».
 
 **2.7.2** L’administration active les sources du fil et le client les affiche automatiquement. Recherchez `bob1@example.com` dans les contacts et envoyez une demande d’amitié. Une fois la demande acceptée, vous pouvez échanger des messages privés chiffrés de bout en bout. Les propriétaires de groupes peuvent inviter des amis d’autres serveurs ou générer un code QR fédéré. Tous rejoignent la conversation existante, avec une liste commune de 2 000 membres au maximum. Les images, vidéos, messages vocaux et fichiers sont chiffrés avant l’envoi. Les appels audio et vidéo sont réservés aux membres locaux. [Guide de déploiement en anglais](DEPLOY_EN.md#federated-friends-and-groups)
 

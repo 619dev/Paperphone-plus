@@ -146,9 +146,9 @@ See the [main README](../../README_EN.md), [中文说明](../../README.md), [dep
 
 ## 2.6.6 media cache and Timeline acceptance
 
-The media cache suite checks persistent cache hits, concurrent download deduplication, reconnect refresh, offline reads, account isolation and unavailable storage. Attachment tests retain authenticated download and token-refresh coverage.
+The media cache suite checks persistent cache hits, concurrent download deduplication, cache reuse after reconnect, offline reads, account isolation and unavailable storage. Attachment tests retain authenticated download and token-refresh coverage.
 
-On native clients, reopen user/group avatars, Moments, Timeline and private/group attachments and inspect network requests: repeat views in the same session should use local copies. Reload or reconnect to check refresh; disconnect to check previously cached media. Scroll the Timeline, open several posts, and confirm each return restores the same position. Upload multiple images and a video, verify filename/percentage/progress feedback and disabled publish/select controls, and test an upload failure. Cache persistence depends on the host supporting Cache Storage; these automated tests do not substitute for native UI acceptance.
+On native clients, reopen user/group avatars, Moments, Timeline and private/group attachments and inspect network requests: repeat views in the same session should use local copies. Reload or reconnect to check cache reuse; disconnect to check previously cached media. Scroll the Timeline, open several posts, and confirm each return restores the same position. Upload multiple images and a video, verify filename/percentage/progress feedback and disabled publish/select controls, and test an upload failure. Cache persistence depends on the host supporting Cache Storage or IndexedDB; these automated tests do not substitute for native UI acceptance.
 
 ## 2.6.7 account deletion acceptance
 
@@ -183,3 +183,9 @@ Use two HTTPS instances with their public domains configured and enabled in both
 4. Check local voice and video, then verify remote users cannot obtain a group call token. Seed a mixed roster of 2,000 members, publish all 2,000 key distributions for one sender, send a group message and verify admission of member 2,001 fails.
 
 The automated MySQL suite seeds 1,999 local members and one remote member. It checks a full 2,000-recipient Sender Key distribution, one stored group ciphertext, local WebSocket fan-out, remote history access, and rejection of member 2,001. Run `npm run test:attachments` from `client` to check upload encryption, credential-free HTTPS fetch, and tamper rejection. Complete the two-instance checklist separately to validate the public HTTPS and Nginx deployment.
+
+## 2.7.7 timeline and unlock checks
+
+From `client`, run `npm run test:media-cache` and `npm run test:timeline`. The timeline test uses a temporary Chrome profile and loopback server. Set `CHROME_BIN` to the Chrome executable outside the default macOS installation. It checks a 60-post fixture, both back actions, scroll restoration at 1320 px, request counts, IndexedDB fallback and clearing.
+
+On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.7.7`. Open local and federated posts repeatedly, return during a video download, reconnect, and check for white screens or repeated downloads. Test manual refresh and reopening after five minutes. With text appearance enabled, restart the app, confirm no password dialog appears, unlock in Message privacy and verify the configured background lock still applies.

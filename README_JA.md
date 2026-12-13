@@ -5,7 +5,9 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/バージョン-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/バージョン-2.7.7-orange)](client/package.json)
+
+**2.7.7** 投稿の詳細から戻ると、タイムラインの元の位置に戻ります。動画は投稿を開いたときにダウンロードします。一覧と詳細のキャッシュは5分間再利用でき、手動更新も可能です。再接続後も保存済みのメディアを利用できます。起動時のパスワード入力は不要になりました。テキストの外観は「メッセージのプライバシー」で解除できます。
 
 **2.7.2** 管理画面で有効にした配信元は、連合タイムラインに自動で表示されます。連絡先で `bob1@example.com` を検索してフレンド申請を送り、承認後はエンドツーエンド暗号化されたテキストを個別にやり取りできます。グループの所有者は他のサーバーのフレンドを招待したり、サーバー間で使える QR コードを作成したりできます。既存のグループチャットと最大 2,000 人の共通メンバー一覧を使います。グループ内の画像、動画、音声メッセージ、ファイルはアップロード前に暗号化されます。音声通話とビデオ通話は同じサーバーのメンバーに限られます。[英語の導入ガイド](DEPLOY_EN.md#federated-friends-and-groups)
 

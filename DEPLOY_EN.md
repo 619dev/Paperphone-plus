@@ -103,7 +103,7 @@ docker compose logs -f server
 
 ## 2.6.6 client update
 
-Shared-client changes add persistent media caching, Timeline scroll restoration and image/video upload progress. Rebuild platform clients with the updated shared source. This change adds no database migration or environment variables. Persistent media caching requires Cache Storage support (normally HTTPS or localhost in browsers); unavailable storage falls back to network loading. Caches are account-isolated and removable through the existing cache-clear action. Server attachment expiry does not remotely erase already-cached bytes. Validate with `npm --prefix client run test:media-cache` and the client build.
+Shared-client changes add persistent media caching, Timeline scroll restoration and image/video upload progress. Rebuild platform clients with the updated shared source. This change adds no database migration or environment variables. Since 2.7.7 the client tries IndexedDB if Cache Storage cannot persist media. Caches are account-isolated and removable through the existing cache-clear action. Server attachment expiry does not remotely erase already-cached bytes. Validate with `npm --prefix client run test:media-cache` and the client build.
 
 ## 2.6.7 account deletion upgrade
 
@@ -139,3 +139,9 @@ Group owners can invite accepted remote contacts or generate a federated QR code
 New group images, videos, voice messages, and files are encrypted with per-attachment AES-GCM keys before upload, up to 64 MiB per attachment. The encrypted group message carries the key, and recipients download ciphertext over HTTPS from the sender’s server. Update the client and server on both instances.
 
 Verify WebFinger, event delivery, and group routes over HTTPS on both instances. The attachment server must allow clients to download ciphertext from `/api/files/temporary/`. Back up MySQL before the upgrade. Server startup migrates the group roster and Sender Key schema. Attachments remain subject to the uploading server’s file retention period. [Two-instance acceptance checklist](client/tests/README.md#cross-server-encrypted-group-acceptance)
+
+## 2.7.7 client upgrade
+
+Upgrading from 2.7.2 requires no new database migration or environment variable. From the repository root, run `npm --prefix client ci` and `npm --prefix client run build`. Deploy `client/dist` and rebuild any apps that bundle web assets. Verify that the profile footer reads `PaperPhonePlus v2.7.7`.
+
+Open a video post and return. Check the scroll position and network requests after reconnecting. Media may need to download again if both stores are unavailable or full. Text appearance remains locked at startup until the user unlocks it in Message privacy.

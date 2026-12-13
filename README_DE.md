@@ -5,7 +5,9 @@ Eine WeChat-ähnliche Ende-zu-Ende-verschlüsselte Instant-Messaging-App mit zus
 [![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.7.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.7.7-orange)](client/package.json)
+
+**2.7.7** Wenn du einen Beitrag schließt, kehrst du zur gleichen Stelle in der Chronik zurück. Videos werden erst beim Öffnen des Beitrags geladen. Listen und Beiträge bleiben fünf Minuten im Cache und lassen sich jederzeit manuell aktualisieren. Gespeicherte Medien bleiben nach dem Wiederverbinden verfügbar. Die Passwortabfrage beim Start entfällt. Die Textdarstellung kannst du unter „Nachrichtenschutz“ entsperren.
 
 **2.7.2** Die Verwaltung gibt die Quellen der Chronik frei. Der Client zeigt die freigegebenen Server automatisch an. Suche in den Kontakten nach `bob1@example.com`, sende eine Freundschaftsanfrage und tausche nach der Annahme Ende-zu-Ende-verschlüsselte Textnachrichten aus. Gruppenbesitzer können Freunde von anderen Servern einladen oder einen serverübergreifenden QR-Code erstellen. Alle verwenden dieselbe bestehende Unterhaltung mit bis zu 2000 Mitgliedern. Bilder, Videos, Sprachnachrichten und Dateien werden vor dem Hochladen verschlüsselt. Sprach- und Videoanrufe sind auf Mitglieder desselben Servers beschränkt. [Bereitstellungsanleitung auf Englisch](DEPLOY_EN.md#federated-friends-and-groups)
 

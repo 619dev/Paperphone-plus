@@ -214,6 +214,7 @@ export const zh: Record<string, string> = {
   'timeline.federation_unavailable': "时间线不可用，或管理员尚未启用此服务器。",
   'timeline.federate_post': "公开到跨服时间线",
   'timeline.load_more': "加载更多",
+  'timeline.refresh': '刷新',
   'timeline.title': '时间线',
   'timeline.post': '发布',
   'timeline.anonymous': '匿名',
