@@ -48,7 +48,8 @@ async function run() {
       ts.forEachChild(node, visit)
     }
     visit(ast)
-    for (const key of [...keys, ...accountDeletionKeys, ...presentationReminderKeys, 'video.no_usable_cover', ...passwordRecoveryKeys, ...federationKeys]) {
+    assert.deepEqual(Object.keys(locale).sort(), Object.keys(api.zh).sort(), lang)
+    for (const key of Object.keys(api.zh)) {
       assert.ok(Object.hasOwn(locale, key), `${lang}: missing ${key}; fallback is not a translation`)
       assert.equal(typeof locale[key], 'string')
       assert.ok(locale[key].trim(), `${lang}: empty ${key}`)

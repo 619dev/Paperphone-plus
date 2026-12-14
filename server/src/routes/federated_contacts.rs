@@ -23,6 +23,7 @@ pub(super) enum Action {
     Request,
     Accept,
     Text,
+    Signal,
     GroupInvite,
     GroupAccept,
     GroupCancel,
@@ -81,6 +82,7 @@ pub fn api() -> Router<Arc<AppState>> {
         .route("/{domain}/{id}/accept", post(accept))
         .route("/{domain}/{id}", delete(remove))
         .route("/{domain}/{id}/identity", get(chat_identity))
+        .route("/{domain}/{id}/signal", post(send_signal))
         .route(
             "/{domain}/{id}/messages",
             get(history)
@@ -129,10 +131,15 @@ pub(super) async fn store_event(
     let mut random = [0u8; 32];
     OsRng.fill_bytes(&mut random);
     let proof = hex::encode(random);
+    let typing = matches!(event.action, Action::Signal)
+        && matches!(
+            serde_json::from_str::<Signal>(event.message.as_deref().unwrap_or("")),
+            Ok(Signal::Typing)
+        );
     let payload = serde_json::to_string(event).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     sqlx::query("INSERT INTO federated_contact_outbox (proof, request_id, local_id, peer_domain, payload, expires_at)
-                 VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL 7 DAY)")
-        .bind(proof).bind(event.request_id.to_string()).bind(local_id).bind(&event.destination).bind(payload)
+                 VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND)")
+        .bind(proof).bind(event.request_id.to_string()).bind(local_id).bind(&event.destination).bind(payload).bind(if typing { 10 } else { 604_800 })
         .execute(&mut **tx).await.map_err(database_error)?;
     Ok(())
 }
@@ -393,6 +400,8 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
         .as_ref()
         .filter(|group| state.federation.domain.as_deref() == Some(group.host.as_str()))
         .map(|group| group.group.to_string());
+    let mut signal = None;
+    let mut message_id = None;
     let notification = match event.action {
         Action::GroupInvite
         | Action::GroupAccept
@@ -400,6 +409,7 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
         | Action::GroupQrJoin
         | Action::GroupQrReady => "federated_group_invite_changed",
         Action::Text => "federated_text_received",
+        Action::Signal => "federated_signal",
         _ => "friendship_changed",
     };
     match event.action {
@@ -428,6 +438,12 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
             .execute(&mut *tx)
             .await
             .map_err(database_error)?;
+        }
+        Action::Signal => {
+            let data: Signal = serde_json::from_str(event.message.as_deref().unwrap_or(""))
+                .map_err(|_| StatusCode::BAD_REQUEST)?;
+            apply_signal(&mut tx, &recipient, origin, &request, &peer, &data, true).await?;
+            signal = Some(data);
         }
         Action::Text => {
             let encrypted = event.encrypted.ok_or(StatusCode::BAD_REQUEST)?;
@@ -461,7 +477,7 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
             if allowed.is_none() {
                 return Err(StatusCode::FORBIDDEN);
             }
-            sqlx::query(
+            let inserted = sqlx::query(
                 "INSERT INTO federated_private_messages
                 (id,local_id,peer_domain,peer_id,outgoing,ciphertext,header)
                 VALUES (?, ?, ?, ?, FALSE, ?, ?) ON DUPLICATE KEY UPDATE seq=seq",
@@ -475,6 +491,11 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
             .execute(&mut *tx)
             .await
             .map_err(database_error)?;
+            if inserted.rows_affected() == 0 {
+                tx.commit().await.map_err(database_error)?;
+                return Ok(());
+            }
+            message_id = Some(encrypted.id);
         }
         Action::GroupInvite
         | Action::GroupAccept
@@ -495,9 +516,10 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
             super::groups::notify_rotation(state, &group, epoch, None).await;
         }
     }
-    state
-        .ws_clients
-        .send_to_user(&recipient, json!({"type":notification}));
+    state.ws_clients.send_to_user(
+        &recipient,
+        json!({"type":notification, "domain":origin, "request_id":request, "signal":signal, "message_id":message_id}),
+    );
     Ok(())
 }
 
@@ -549,8 +571,12 @@ async fn chat_identity(
         .as_str()
         .filter(|key| !key.is_empty())
         .ok_or(StatusCode::CONFLICT)?;
-    Ok(Json(json!({"local":format!("{}@{home}", user.0.id),
-                   "peer":{"id":address,"username":username,"ik_pub":ik,"kem_pub":sign}})))
+    let timer: u32 = sqlx::query_scalar("SELECT auto_delete FROM federated_contacts WHERE local_id=? AND peer_domain=? AND request_id=?")
+        .bind(&user.0.id).bind(&domain).bind(id.to_string()).fetch_one(&state.db).await.map_err(database_error)?;
+    Ok(Json(
+        json!({"auto_delete":timer,"local":format!("{}@{home}", user.0.id),
+                   "peer":{"id":address,"username":username,"ik_pub":ik,"kem_pub":sign}}),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -570,9 +596,18 @@ async fn history(
         .domain
         .as_deref()
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    let select = "SELECT seq, CONVERT(id USING utf8mb4), outgoing, ciphertext, header, created_at
+    let select =
+        "SELECT seq, CONVERT(id USING utf8mb4), outgoing, ciphertext, header, created_at, read_at
                   FROM federated_private_messages WHERE local_id=? AND peer_domain=? AND peer_id=?";
-    type Row = (u64, String, bool, String, String, chrono::NaiveDateTime);
+    type Row = (
+        u64,
+        String,
+        bool,
+        String,
+        String,
+        chrono::NaiveDateTime,
+        Option<chrono::NaiveDateTime>,
+    );
     let rows: Vec<Row> = match cursor.after {
         Some(seq) => {
             sqlx::query_as(&format!("{select} AND seq>? ORDER BY seq LIMIT 100"))
@@ -595,9 +630,10 @@ async fn history(
     .map_err(database_error)?;
     let local = format!("{}@{home}", user.0.id);
     let remote = format!("{peer}@{domain}");
-    let mut entries = rows.into_iter().map(|(seq,id,outgoing,ciphertext,header,created)| {
+    let mut entries = rows.into_iter().map(|(seq,id,outgoing,ciphertext,header,created,read_at)| {
         let (from,to) = if outgoing { (&local,&remote) } else { (&remote,&local) };
         let mut item = json!({"seq":seq,"id":id,"from":from,"to":to,"msg_type":"text","ts":created.and_utc().timestamp_millis()});
+        item["read_at"]=json!(read_at.map(|ts| ts.and_utc().timestamp_millis()));
         if outgoing {
             item["self_ciphertext"]=json!(ciphertext);
             item["self_header"]=json!(header);
@@ -635,6 +671,112 @@ pub(super) fn valid_text(header: &str, ciphertext: &str, from: &str, to: &str, c
         && value["signature"]
             .as_str()
             .is_some_and(|sig| !sig.is_empty())
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum Signal {
+    Typing,
+    Read {
+        ids: Vec<Uuid>,
+    },
+    Timer {
+        seconds: u32,
+        #[serde(default)]
+        version: i64,
+    },
+}
+
+async fn apply_signal(
+    tx: &mut Transaction<'_, MySql>,
+    local: &str,
+    domain: &str,
+    request: &str,
+    peer: &str,
+    signal: &Signal,
+    incoming: bool,
+) -> Result<(), StatusCode> {
+    let version: i64 = sqlx::query_scalar("SELECT timer_version FROM federated_contacts
+        WHERE local_id=? AND peer_domain=? AND request_id=? AND peer_id=? AND status='accepted' FOR UPDATE")
+        .bind(local).bind(domain).bind(request).bind(peer)
+        .fetch_optional(&mut **tx).await.map_err(database_error)?.ok_or(StatusCode::FORBIDDEN)?;
+    match signal {
+        Signal::Typing => {}
+        Signal::Timer {
+            seconds,
+            version: next,
+        } => {
+            if !matches!(*seconds, 0 | 86400 | 259200 | 604800 | 2592000)
+                || *next > chrono::Utc::now().timestamp_millis() + 60_000
+            {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            if *next > version {
+                sqlx::query(
+                    "UPDATE federated_contacts SET auto_delete=?, timer_version=?
+                    WHERE local_id=? AND peer_domain=? AND request_id=?",
+                )
+                .bind(seconds)
+                .bind(next)
+                .bind(local)
+                .bind(domain)
+                .bind(request)
+                .execute(&mut **tx)
+                .await
+                .map_err(database_error)?;
+            }
+        }
+        Signal::Read { ids } => {
+            if ids.is_empty() || ids.len() > 10 {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            for id in ids {
+                sqlx::query("UPDATE federated_private_messages SET read_at=UTC_TIMESTAMP(3)
+                    WHERE local_id=? AND peer_domain=? AND peer_id=? AND outgoing=? AND id=? AND read_at IS NULL")
+                    .bind(local).bind(domain).bind(peer).bind(incoming).bind(id.to_string())
+                    .execute(&mut **tx).await.map_err(database_error)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn send_signal(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+    Path((domain, request)): Path<(String, Uuid)>,
+    Json(mut signal): Json<Signal>,
+) -> ApiResult {
+    let (peer, _) = accepted_contact(&state.db, &user.0.id, &domain, request).await?;
+    let mut tx = state.db.begin().await.map_err(database_error)?;
+    let username = lock_local_user(&mut tx, &user.0.id).await?;
+    if let Signal::Timer { version, .. } = &mut signal {
+        *version = chrono::Utc::now().timestamp_millis();
+    }
+    apply_signal(
+        &mut tx,
+        &user.0.id,
+        &domain,
+        &request.to_string(),
+        &peer,
+        &signal,
+        false,
+    )
+    .await?;
+    let event = Event {
+        action: Action::Signal,
+        request_id: request,
+        from: Uuid::parse_str(&user.0.id).map_err(|_| StatusCode::UNAUTHORIZED)?,
+        username,
+        to: Uuid::parse_str(&peer).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        destination: domain,
+        message: Some(serde_json::to_string(&signal).map_err(|_| StatusCode::BAD_REQUEST)?),
+        encrypted: None,
+        group: None,
+    };
+    store_event(&mut tx, &user.0.id, &event).await?;
+    tx.commit().await.map_err(database_error)?;
+    Ok(Json(json!({"ok":true})))
 }
 
 async fn send_text(
@@ -711,12 +853,33 @@ pub async fn deliver(state: Arc<AppState>) {
         return;
     };
     let mut timer = tokio::time::interval(Duration::from_secs(5));
+    let mut cleanup = tokio::time::interval(Duration::from_secs(60));
     loop {
-        timer.tick().await;
+        tokio::select! {
+            _ = timer.tick() => {}
+            _ = cleanup.tick() => {
+                if let Err(error) = purge_expired(&state.db).await {
+                    tracing::warn!(%error, "Unable to expire federated messages");
+                }
+                continue;
+            }
+        }
         if let Err(error) = deliver_batch(&state, &origin).await {
             tracing::warn!(%error, "Unable to process federation contact queue");
         }
     }
+}
+
+async fn purge_expired(db: &sqlx::MySqlPool) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE m FROM federated_contacts c JOIN federated_private_messages m
+        ON m.local_id=c.local_id AND m.peer_domain=c.peer_domain AND m.peer_id=c.peer_id
+        WHERE c.status='accepted' AND c.auto_delete > 0
+        AND m.created_at < DATE_SUB(NOW(), INTERVAL c.auto_delete SECOND)",
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 async fn deliver_batch(state: &AppState, origin: &str) -> Result<(), sqlx::Error> {
@@ -961,6 +1124,64 @@ mod tests {
         assert_eq!(saved[0]["self_ciphertext"], "local-history-ciphertext");
         assert!(saved[0].get("ciphertext").is_none());
         assert_eq!(saved[1]["ciphertext"], "incoming-ciphertext");
+        let signal = |data: Signal| Event {
+            action: Action::Signal,
+            request_id: outgoing,
+            message: Some(serde_json::to_string(&data).unwrap()),
+            ..incoming()
+        };
+        apply_event(
+            &state,
+            domain,
+            signal(Signal::Read {
+                ids: vec![message_id],
+            }),
+        )
+        .await
+        .unwrap();
+        let read: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM federated_private_messages WHERE read_at IS NOT NULL AND outgoing=TRUE")
+            .fetch_one(&db).await.unwrap();
+        assert_eq!(read, 1);
+        let _ = send_signal(
+            State(state.clone()),
+            user(),
+            Path((domain.to_owned(), outgoing)),
+            Json(Signal::Timer {
+                seconds: 86400,
+                version: 0,
+            }),
+        )
+        .await
+        .unwrap();
+        apply_event(
+            &state,
+            domain,
+            signal(Signal::Timer {
+                seconds: 0,
+                version: 1,
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            apply_event(
+                &state,
+                domain,
+                signal(Signal::Timer {
+                    seconds: 1,
+                    version: 2
+                })
+            )
+            .await,
+            Err(StatusCode::BAD_REQUEST)
+        );
+        sqlx::query("UPDATE federated_private_messages SET created_at=NOW()-INTERVAL 2 DAY WHERE outgoing=TRUE").execute(&db).await.unwrap();
+        purge_expired(&db).await.unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM federated_private_messages")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
         let _ = remove(
             State(state.clone()),
             user(),

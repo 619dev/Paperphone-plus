@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, useCallback, ReactNode } from 'react'
 import { saveAttachmentBlob } from '../utils/saveAttachment'
 import EmojiPicker from '../components/EmojiPicker'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import type { FederatedSession } from './FederatedChat'
 import { useStore } from '../store'
 import { useI18n } from '../hooks/useI18n'
 import { useCallContext } from '../contexts/CallContext'
@@ -332,14 +333,16 @@ function ImageViewer({ src, onClose }: { src: string; onClose: () => void }) {
 
 const EMPTY_MSGS: any[] = []
 
-export default function Chat() {
-  const { id } = useParams<{ id: string }>()
+export default function Chat({ remote }: { remote?: FederatedSession }) {
+  const { id: localId } = useParams<{ id: string }>()
+  const id = remote?.id ?? localId
   const [searchParams] = useSearchParams()
-  const isGroup = searchParams.get('group') === '1'
+  const isGroup = !remote && searchParams.get('group') === '1'
   const { t, lang } = useI18n()
   const navigate = useNavigate()
   const user = useStore(s => s.user)
-  const messages = useStore(s => s.messages[id!] ?? EMPTY_MSGS)
+  const localMessages = useStore(s => s.messages[id!] ?? EMPTY_MSGS)
+  const messages = remote?.messages ?? localMessages
   const setMessages = useStore(s => s.setMessages)
   const clearUnread = useStore(s => s.clearUnread)
   const friends = useStore(s => s.friends)
@@ -435,9 +438,9 @@ export default function Chat() {
   const group = groups.find(g => g.id === id)
   const groupActor = group?.self_id || user?.id
   const remoteGroup = !!group?.host_domain
-  const chatName = isGroup ? (group?.name || id) : (friend?.nickname || id)
+  const chatName = remote ? remote.name : isGroup ? (group?.name || id) : (friend?.nickname || id)
   const isOwner = isGroup && group?.owner_id === user?.id
-  const currentAutoDelete = isGroup ? (group?.auto_delete ?? 0) : (friend?.auto_delete ?? 0)
+  const currentAutoDelete = remote ? remote.autoDelete : isGroup ? (group?.auto_delete ?? 0) : (friend?.auto_delete ?? 0)
   const scrollStorageKey = `pp_chat_scroll_v1:${user?.id || 'anonymous'}:${isGroup ? 'group' : 'private'}:${id || ''}`
 
   const updateScrollState = useCallback(() => {
@@ -591,14 +594,17 @@ export default function Chat() {
 
   // ── Upload helper with progress ──
   const uploadWithProgress = async (file: File, label: string): Promise<{ url: string }> => {
-    if (isGroup && file.size > MAX_GROUP_ATTACHMENT_BYTES) throw new SecurityError('chat.group_attachment_limit')
+    if (remote && !remote.ready) throw new SecurityError('chat.federated_unavailable')
+    if ((remote || isGroup) && file.size > MAX_GROUP_ATTACHMENT_BYTES) throw new SecurityError('chat.group_attachment_limit')
     setUploadProgress(0)
     setUploadLabel(label)
     try {
-      const encrypted = isGroup ? await encryptGroupAttachment(file) : undefined
+      const encrypted = remote || isGroup ? await encryptGroupAttachment(file) : undefined
       const res = await uploadFileWithProgress(encrypted?.file || file, (pct) => setUploadProgress(pct))
       setUploadProgress(-1)
-      return encrypted ? { url: encrypted.describe(res.url) } : res
+      if (!encrypted) return res
+      const url = remote ? 'https://' + remote.home + new URL(res.url, location.href).pathname : res.url
+      return { url: encrypted.describe(url) }
     } catch (err) {
       setUploadProgress(-1)
       throw err
@@ -613,6 +619,7 @@ export default function Chat() {
   }, [id, clearUnread])
 
   useEffect(() => {
+    if (remote) { setHistoryLoaded(remote.ready); return }
     if (!id) return
     setHistoryLoaded(false)
     scrollRestoredRef.current = false
@@ -681,7 +688,7 @@ export default function Chat() {
     if (!remoteGroup) return
     const timer = window.setInterval(refresh, 5000)
     return () => window.clearInterval(timer)
-  }, [id, presentationStateVersion, lang, remoteGroup])
+  }, [id, presentationStateVersion, lang, remoteGroup, remote?.ready])
 
   useEffect(() => {
     if (!historyLoaded || scrollRestoredRef.current) return
@@ -707,7 +714,7 @@ export default function Chat() {
 
   useEffect(() => {
     // Send read receipts for unread incoming private messages
-    if (!isGroup && id && user) {
+    if (!remote && !isGroup && id && user) {
       const unreadIds = messages
         .filter(m => m.from !== user.id && !m.read_at && m.id)
         .map(m => m.id)
@@ -718,6 +725,7 @@ export default function Chat() {
   }, [messages.length, id, isGroup, user])
 
   useEffect(() => {
+    if (remote) return
     const unsub = onWs('typing', (data: any) => {
       if (data.from !== user?.id) {
         setTyping(true)
@@ -743,6 +751,12 @@ export default function Chat() {
     const clientMsgId = crypto.randomUUID()
     setSending(true)
     try {
+      if (remote) {
+        await remote.send(content, msgType, reply)
+        if (msgType === 'text') setInput(old => old.trim() === content ? '' : old)
+        setReplyingTo(null)
+        return
+      }
       const wireContent = isGroup ? displayWireContent : await protectPresentationText(displayWireContent)
       if (msgType === 'text') setInput('')
 
@@ -807,6 +821,10 @@ export default function Chat() {
         setReplyingTo(null)
       }
     } catch (err) {
+      if (remote) {
+        alert(securityErrorText(err, 'chat.federated_unavailable'))
+        return
+      }
       console.error('[Chat] sendMessage error:', err)
       ;(window as any).__pendingMsg = null
       if (msgType === 'text' && content) setInput(content)
@@ -851,7 +869,7 @@ export default function Chat() {
     setShowAttachPanel(false)
     try {
       const { url } = await uploadWithProgress(file, t('chat.uploading_video'))
-      const meta = isGroup ? url : JSON.stringify({ url, fileName: file.name, fileSize: file.size, fileType: file.type })
+      const meta = remote || isGroup ? url : JSON.stringify({ url, fileName: file.name, fileSize: file.size, fileType: file.type })
       sendMessage(meta, 'video', { url })
     } catch (error) {
       alert(securityErrorText(error, 'chat.upload_failed'))
@@ -867,7 +885,7 @@ export default function Chat() {
     setShowAttachPanel(false)
     try {
       const { url } = await uploadWithProgress(file, t('chat.uploading_file'))
-      const meta = isGroup ? url : JSON.stringify({ url, fileName: file.name, fileSize: file.size, fileType: file.type })
+      const meta = remote || isGroup ? url : JSON.stringify({ url, fileName: file.name, fileSize: file.size, fileType: file.type })
       await sendMessage(meta, 'file', { url, fileName: file.name, fileSize: file.size, fileType: file.type })
     } catch (error) {
       alert(securityErrorText(error, 'chat.upload_failed'))
@@ -923,7 +941,7 @@ export default function Chat() {
     mode: 'slow' | 'normal' | 'fast',
   ): Promise<{ blob: Blob; ext: string; mime: string; rateApplied: number }> => {
     if (mode === 'normal') {
-      return { blob, ext: 'webm', mime: 'audio/webm', rateApplied: 1 }
+      return { blob, ext: blob.type.includes('mp4') ? 'm4a' : 'webm', mime: blob.type, rateApplied: 1 }
     }
     const rate = mode === 'slow' ? 0.8 : 1.2
     let audioCtx: AudioContext | null = null
@@ -949,7 +967,7 @@ export default function Chat() {
       return { blob: wav, ext: 'wav', mime: 'audio/wav', rateApplied: rate }
     } catch (err) {
       console.warn('[Chat] Voice effect failed, sending original:', err)
-      return { blob, ext: 'webm', mime: 'audio/webm', rateApplied: 1 }
+      return { blob, ext: blob.type.includes('mp4') ? 'm4a' : 'webm', mime: blob.type, rateApplied: 1 }
     } finally {
       if (audioCtx) audioCtx.close().catch(() => {})
     }
@@ -996,7 +1014,7 @@ export default function Chat() {
     )
     const mode = recordVoiceModeRef.current
     rec.onstop = async () => {
-      const raw = new Blob(recChunksRef.current, { type: 'audio/webm' })
+      const raw = new Blob(recChunksRef.current, { type: recChunksRef.current[0]?.type || rec.mimeType || 'audio/webm' })
       try {
         const { blob, ext, mime, rateApplied } = await processVoiceBlob(raw, mode)
         const file = new File([blob], `voice_${Date.now()}.${ext}`, { type: mime })
@@ -1021,6 +1039,7 @@ export default function Chat() {
   }
 
   const handleTyping = () => {
+    if (remote) return remote.typing()
     const payload: any = { type: 'typing' }
     if (isGroup) payload.group_id = id
     else payload.to = id
@@ -1028,6 +1047,7 @@ export default function Chat() {
   }
 
   const handleAutoDelete = async (seconds: number) => {
+    if (remote) return remote.setTimer(seconds)
     try {
       if (isGroup) {
         await put(`/api/groups/${id}/auto-delete`, { auto_delete: seconds })
@@ -1103,8 +1123,8 @@ export default function Chat() {
     if (isEncFailed) {
       return <span style={{ fontStyle: 'italic', color: 'var(--text-muted)' }}><Lock size={16} /> {t('chat.decrypt_failed')}</span>
     }
-    if (isGroup && displayText.startsWith('pp-media-v1.')) {
-      return <GroupAttachment value={displayText} kind={msg.msg_type} view={setViewingImage}
+    if ((isGroup || (remote && DOWNLOADABLE_MESSAGE_TYPES.has(msg.msg_type))) && displayText.startsWith('pp-media-v1.')) {
+      return <GroupAttachment value={displayText} kind={msg.msg_type} label={remote ? t('chats.' + msg.msg_type) : undefined} view={setViewingImage}
         save={(blob, name, mime) => { void saveAttachment('', name, mime, blob) }} />
     }
     if (msg.msg_type === 'image') {
@@ -1181,7 +1201,7 @@ export default function Chat() {
         </div>
         <div className="page-body">
           <p style={{ padding: '12px 16px 4px', fontSize: 13, color: 'var(--text-muted)' }}>
-            {t(isGroup ? 'call.local_group_only' : 'call.local_friends_only')}
+            {remote ? remote.name : t(isGroup ? 'call.local_group_only' : 'call.local_friends_only')}
           </p>
           {!isGroup && (
             <div style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bg-card)', margin: '8px 16px', borderRadius: 12 }}>
@@ -1189,6 +1209,9 @@ export default function Chat() {
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{t('chat.e2e_enabled')}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('chat.e2e_desc')}</div>
+                {remote && <details style={{ marginTop: 8, overflowWrap: 'anywhere' }}>
+                  <summary>{t('chat.federated_safety_number')}</summary>{remote.safetyNumber}
+                </details>}
               </div>
             </div>
           )}
@@ -1275,7 +1298,19 @@ export default function Chat() {
                 </button>
               ))}
             </div>
-            <button onClick={stopVoice} style={{
+            <button className="btn btn-sm" aria-label={t('common.cancel')} onClick={() => {
+              clearInterval(recIntervalRef.current)
+              if (recTimeoutRef.current) clearTimeout(recTimeoutRef.current)
+              const recorder = mediaRecRef.current
+              if (recorder?.state === 'recording') {
+                recorder.onstop = null
+                recorder.stop()
+              }
+              mediaStreamRef.current?.getTracks().forEach(track => track.stop())
+              setIsRecording(false)
+              setRecordVoiceMode('normal')
+            }}>{t('common.cancel')}</button>
+            <button aria-label={t('common.send')} onClick={stopVoice} style={{
               marginTop: 8, padding: '10px 36px', borderRadius: 12, border: 'none',
               background: 'var(--accent)', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer',
             }}>{t('chat.stop_recording')}</button>
@@ -1296,8 +1331,8 @@ export default function Chat() {
           <h1>{t('chat.batch_download_selected').replace('{count}', String(selectedDownloads.size)).replace('{max}', String(MAX_BATCH_DOWNLOADS))}</h1>
         ) : (
         <h1 style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-          onClick={() => isGroup ? navigate(`/group/${id}`) : navigate(`/user/${id}`)}>
-          {chatName}{!isGroup && id && <IdentityBadge id={id} ik={friend?.ik_pub} sign={friend?.kem_pub} />}
+          onClick={() => remote ? setShowSettings(true) : isGroup ? navigate(`/group/${id}`) : navigate(`/user/${id}`)}>
+          {chatName}{!remote && !isGroup && id && <IdentityBadge id={id} ik={friend?.ik_pub} sign={friend?.kem_pub} />}
           {!isGroup && <span style={{ fontSize: 14, opacity: 0.7 }} title={t('chat.e2e_enabled')}><Lock size={16} /></span>}
           {isGroup && <span style={{ fontSize: 14, opacity: 0.7, color: 'var(--accent)' }} title={t('group.encryption_on')}><Shield size={16} /></span>}
         </h1>
@@ -1310,7 +1345,7 @@ export default function Chat() {
             </button>
           ) : (
           <>
-          {!isGroup && (
+          {!remote && !isGroup && (
             <>
               <button className="icon-btn" aria-label={t('call.voice')} title={t('call.voice') + ' · ' + t('call.local_friends_only')}
                 onClick={() => call.startCall(id!, false)}
@@ -1343,9 +1378,10 @@ export default function Chat() {
           {t('chat.batch_downloading').replace('{completed}', String(downloadProgress.completed)).replace('{total}', String(downloadProgress.total))}
         </div>
       )}
-      {!isGroup && id && <IdentityPrompt id={id} ik={friend?.ik_pub} sign={friend?.kem_pub} onVerify={() => navigate(`/user/${id}`)} />}
+      {!remote && !isGroup && id && <IdentityPrompt id={id} ik={friend?.ik_pub} sign={friend?.kem_pub} onVerify={() => navigate(`/user/${id}`)} />}
 
-      {!wsConnected && (
+      {remote?.error && <div role="alert" style={{ padding: 8, color: 'var(--danger)' }}>{remote.error}</div>}
+      {!remote && !wsConnected && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 12px', fontSize: 12, color: '#fff', background: '#ef4444', animation: 'fade-in .3s ease' }}>
           <WifiOff size={14} /> {t('chat.ws_disconnected') || 'Connection lost, reconnecting...'}
         </div>
@@ -1385,7 +1421,7 @@ export default function Chat() {
           const replyReference = isEncFailed
             ? { ...buildReplyReference(msg, rawDisplayText), preview: t('chat.decrypt_failed') }
             : buildReplyReference(msg, rawDisplayText)
-          const downloadItem = isEncFailed ? null : downloadableMessage(msg.msg_type, displayText)
+          const downloadItem = isEncFailed || (remote && !readGroupAttachment(displayText)) ? null : downloadableMessage(msg.msg_type, displayText)
           const downloadKey = String(msg.id || msg.client_msg_id || `${i}-${msg.ts || ''}`)
           const downloadSelected = selectedDownloads.has(downloadKey)
           return (
@@ -1484,7 +1520,7 @@ export default function Chat() {
           )
         })}
 
-        {typing && (
+        {(remote?.isTyping || typing) && (
           <div className="msg-row" style={{ opacity: 0.6 }}>
             <div className="msg-bubble" style={{ fontStyle: 'italic', fontSize: 13 }}>{t('chat.typing')}</div>
           </div>
@@ -1617,7 +1653,7 @@ export default function Chat() {
       )}
       <div className="chat-input-bar">
         {/* WeChat-style primary row: voice, expanding text, emoji, more/send. */}
-        <button className="icon-btn" title={t('chat.attach_voice')}
+        <button className="icon-btn" aria-label={t('chat.attach_voice')} title={t('chat.attach_voice')}
           onClick={() => isRecording ? stopVoice() : startVoice()}
           style={{ color: isRecording ? '#ef4444' : undefined }}><Mic size={22} /></button>
         <textarea ref={inputRef} id="chat-input" rows={1}
@@ -1635,9 +1671,9 @@ export default function Chat() {
           onClick={() => { setShowEmojiPanel(!showEmojiPanel); setShowAttachPanel(false) }}
           style={{ color: showEmojiPanel ? 'var(--accent)' : undefined }}><Smile size={22} /></button>
         {input.trim() ? (
-          <button className="send-btn" id="send-btn" onClick={() => sendMessage()} disabled={sending}><SendHorizonal size={18} /></button>
+          <button className="send-btn" aria-label={t('common.send')} id="send-btn" onClick={() => sendMessage()} disabled={sending}><SendHorizonal size={18} /></button>
         ) : (
-          <button className="icon-btn" title={t('chat.attach_more')}
+          <button className="icon-btn" aria-label={t('chat.attach_more')} title={t('chat.attach_more')}
             onClick={() => { setShowAttachPanel(!showAttachPanel); setShowEmojiPanel(false) }}
             style={{ color: showAttachPanel ? 'var(--accent)' : undefined }}><Plus size={22} /></button>
         )}

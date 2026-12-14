@@ -15,7 +15,8 @@ export default function GroupAttachment({ value, kind, save, view, label }: {
   const [requested, setRequested] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (!label || kind !== 'voice' || requested || !trigger.current || !window.IntersectionObserver) return
+    if (!label || kind === 'file' || requested || !trigger.current) return
+    if (!window.IntersectionObserver) { setRequested(true); return }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) setRequested(true)
     })
@@ -47,12 +48,12 @@ export default function GroupAttachment({ value, kind, save, view, label }: {
   }, [value, requested])
 
   if (!requested) return <button ref={trigger} className="btn btn-sm" type="button" onClick={() => setRequested(true)}>
-    {label || t('chat.open_encrypted_attachment')}
+    {(label && kind === 'file' && readGroupAttachment(value)?.name) || label || t('chat.open_encrypted_attachment')}
   </button>
   if (failed) return <span role="status">{t('chat.decrypt_failed')}</span>
   if (!file) return <span role="status">{t('common.loading')}</span>
   if (kind === 'image' && /^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(file.mime)) {
-    return <img src={file.url} alt="" onClick={() => view(file.url)} style={{ maxWidth: 'min(240px, 65vw)', borderRadius: 8 }} />
+    return <img className="msg-image" src={file.url} alt="" onClick={() => view(file.url)} style={{ maxWidth: 'min(240px, 65vw)', borderRadius: 8 }} />
   }
   if (kind === 'video' && file.mime.startsWith('video/')) return <video src={file.url} controls style={{ maxWidth: 'min(260px, 65vw)' }} />
   if (kind === 'voice' && file.mime.startsWith('audio/')) return <audio src={file.url} controls style={{ height: 32, maxWidth: 'min(220px, 65vw)' }} />

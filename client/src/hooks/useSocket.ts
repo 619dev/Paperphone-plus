@@ -1,3 +1,4 @@
+import { federatedPath } from '../utils/federatedChat'
 import { securityText, securityErrorText } from '../i18n/security'
 import { t as translate, type LangCode } from '../i18n'
 import { useEffect } from 'react'
@@ -288,6 +289,22 @@ export function useSocket() {
       await recoverGroups().catch(() => {})
     })
     const unsubAdded = onWs('group_member_added', () => recoverGroups().catch(() => {}))
+    const unsubFederatedText = onWs('federated_text_received', data => {
+      if (!data.domain || !data.request_id || !data.message_id) return
+      const chatId = federatedPath(data.domain, data.request_id)
+      if (window.location.pathname === chatId || window.location.hash === '#' + chatId) return
+      const state = useStore.getState()
+      if (state.messages[chatId]?.at(-1)?.id === data.message_id) return
+      state.setMessages(chatId, [{
+        id: data.message_id, from: data.domain, msg_type: 'text', ciphertext: '', ts: Date.now(),
+      }])
+      state.incrementUnread(chatId)
+      const title = data.domain
+      const body = getI18nT()('notification.new_message')
+      useNotificationStore.getState().showToast({ type: 'message', title, body, chatId })
+      playMessageSound()
+      showBrowserNotification(title, body, () => { window.location.href = chatId })
+    })
     const unsubFederatedGroup = onWs('federated_group_invite_changed', () => recoverGroups().catch(() => {}))
     const unsubRemoved = onWs('group_removed', data => {
       clearGroupSenderKeys(data.group_id)
@@ -320,6 +337,7 @@ export function useSocket() {
       unsubLogoutSignals.forEach(unsubscribe => unsubscribe())
       unsubAuthOk()
       unsubFriendship()
+      unsubFederatedText()
       window.removeEventListener('online', recover)
       window.removeEventListener('pageshow', recover)
       window.removeEventListener('paperphone:network-changed', recover)

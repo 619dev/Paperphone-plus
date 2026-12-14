@@ -2,10 +2,15 @@
 
 Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo WeChat, con cifrado ECDH + XSalsa20-Poly1305 sin estado por mensaje, videollamadas en tiempo real, almacenamiento local persistente, soporte multilingüe y clientes nativos para Android, iOS, Windows y macOS.
 
-[![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Versión-2.8.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Versión-2.8.2-orange)](client/package.json)
+
+**2.8.2** Los chats entre servidores usan la misma pantalla que los locales. Puedes citar mensajes, descargar varios adjuntos y enviar stickers, fotos, vídeos, mensajes de voz y archivos. La barra inferior se oculta en el chat. Las llamadas de voz y vídeo solo funcionan en el mismo servidor. Actualiza ambos clientes y servidores a 2.8.2 para sincronizar las confirmaciones de lectura, el indicador de escritura y el plazo de borrado automático. Cada adjunto cifrado admite hasta 64 MiB.
+
+<details>
+<summary>2.6.7–2.8.0</summary>
 
 **2.8.0** revisa los vídeos locales de la cronología, completa las portadas ausentes y retira las negras. El servidor y el cliente prueban fotogramas posteriores. Si no encuentran uno utilizable, se muestra el marcador de vídeo.
 
@@ -24,6 +29,8 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 **2.6.7**: En Perfil → Eliminación de la cuenta puedes elegir que la cuenta se elimine tras 3 meses, 6 meses, 1 año, 2 años o 3 años sin iniciar sesión. El plazo predeterminado es de 1 año y se reinicia con cada inicio de sesión correcto. En la misma página puedes confirmar la eliminación inmediata con tu contraseña.
 
 En la pantalla de inicio de sesión, «¿Olvidaste tu contraseña?» permite establecer una nueva contraseña con tu nombre de usuario y el código de seis dígitos de tu aplicación de autenticación. La recuperación requiere haber activado previamente la autenticación de dos factores. Al restablecer la contraseña se cierran las sesiones existentes.
+
+</details>
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-Descargar-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.fm619.paperphoneplus)
 [![F-Droid](https://img.shields.io/badge/F--Droid-Descargar-1976D2?logo=f-droid)](https://f-droid.org/zh_Hans/packages/com.fm619.paperphoneplus/)
@@ -62,7 +69,7 @@ En la pantalla de inicio de sesión, «¿Olvidaste tu contraseña?» permite est
 ## Características
 | Característica | Descripción |
 |----------------|-------------|
-| 🔐 Cifrado de extremo a extremo | ECDH sin estado + XSalsa20-Poly1305 — claves efímeras por mensaje, forward secrecy, verificación de número de seguridad estilo Signal |
+| 🔐 Cifrado de extremo a extremo | Los mensajes privados usan X25519 para el intercambio de claves y firmas Ed25519. Compara los números de seguridad por un canal de confianza. |
 | 🗝️ Cifrado de conocimiento cero | Para las conversaciones cifradas, el servidor almacena texto cifrado, aunque sigue procesando los metadatos esenciales de cuenta, contactos/grupos, enrutamiento y notificaciones push. Las claves privadas de identidad y las Sender Keys permanecen locales: Web usa IndexedDB protegido con AES-GCM, mientras que Android, iOS, Windows y macOS usan el almacenamiento seguro del sistema operativo |
 | 🎭 Aspecto del texto y cifrado adicional | En Perfil > Privacidad de los mensajes, establece una contraseña adicional para todos los chats de este dispositivo y muestra el contenido con uno de ocho aspectos; admite bloqueo manual y automático |
 | 📹 Llamadas de vídeo y voz | SFU LiveKit para llamadas 1:1 y reuniones (hasta 100 participantes), silenciar a todos y modo clase |
@@ -71,7 +78,7 @@ En la pantalla de inicio de sesión, «¿Olvidaste tu contraseña?» permite est
 | 📨 Sincronización fiable de mensajes | Heartbeat bidireccional, detección de conexiones semimuertas, bandeja de salida persistente, IDs idempotentes y recuperación por cursor de secuencia del servidor |
 | 📴 Acceso sin conexión | Caché aislada por cuenta para contactos, grupos, hasta 2.000 mensajes por conversación, Momentos, Línea de tiempo y multimedia; los envíos sin conexión se reintentan automáticamente |
 | 🔎 Búsqueda Unicode de amigos | La protección de composición IME, normalización NFC y codificación UTF-8 permiten buscar de forma fiable nombres de usuario y apodos chinos |
-| 👥 Chat grupal | Hasta 2000 miembros, modos "Cifrado" / "Sin cifrar" conmutables (solo propietario, al cambiar se borra el historial del chat). El modo cifrado usa el protocolo Sender Key estilo Signal (cifrado simétrico XSalsa20-Poly1305 + distribución de claves ECDH) — solo los miembros del grupo pueden descifrar los mensajes; los bots están desactivados en modo cifrado. Modo No Molestar, gestión de miembros |
+| 👥 Chat grupal | Hasta 2000 miembros. Los mensajes se firman y cifran con Sender Key. Las claves se renuevan al cambiar los miembros. |
 | 👫 Sistema de amigos | Las solicitudes de amistad requieren aprobación con hasta 512 caracteres de mensaje; apodos personalizados; agrupación por etiquetas |
 | ⏱️ Eliminación automática de mensajes | 5 niveles (nunca / 1 día / 3 días / 1 semana / 1 mes), configurable por ambas partes en DMs, solo por el propietario en grupos |
 | 🔔 Native push notifications | FCM + ntfy + APNS for Android and iOS clients |
@@ -148,17 +155,19 @@ Capa criptográfica
 
 ### Docker Compose (recommended)
 ```bash
-git clone <repo-url> && cd paperphone-plus
-cp server/.env.example server/.env
-# Edit DB_PASS / REDIS_PASS / JWT_SECRET / LIVEKIT_URL, then:
+git clone https://github.com/619dev/Paperphone-plus.git && cd Paperphone-plus
+test -e .env || cp server/.env.example .env
+# Edit DB_PASS / MYSQL_ROOT_PASSWORD / REDIS_PASS / JWT_SECRET / ADMIN_PASSWORD / LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET, then:
+docker compose config --quiet
 docker compose up -d
 curl -fsS http://localhost:3000/health
 ```
 
 ### Local development (not a Web deployment)
 ```bash
-cd server && cp .env.example .env && cargo run --release
-cd client && npm install && npm run dev  # shared frontend source only
+(cd server && { test -e .env || cp .env.example .env; })
+(cd server && cargo run --release)
+npm --prefix client ci && npm --prefix client run dev  # shared frontend source only
 ```
 
 ---
@@ -292,7 +301,7 @@ APNS (Apple Push Notification Service) envía notificaciones push a apps iOS nat
 2. Clic en **+** para crear una nueva Key → marcar **Apple Push Notifications service (APNs)** → Register
 3. **Descargar el archivo `.p8`** (⚠️ ¡solo se puede descargar una vez!) y anotar el **Key ID**
 4. Anotar su **Team ID** de la página de membresía de Apple Developer (10 caracteres alfanuméricos)
-5. Agregar a `server/.env`:
+5. Agregar a `.env`:
 
 ```env
 APNS_TEAM_ID=AB12CD34EF

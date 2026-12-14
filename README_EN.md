@@ -2,10 +2,15 @@
 
 A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + XSalsa20-Poly1305 per-message encryption, real-time video calls, server-local file storage, multi-language support, and native Android, iOS, Windows, and macOS clients.
 
-[![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.8.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.2-orange)](client/package.json)
+
+**2.8.2** Cross-server and local chats share the same screen. Quote replies, download multiple attachments and send stickers, photos, videos, voice messages and files. The tab bar stays hidden during chats. Voice and video calls are local only. Upgrade both clients and servers to 2.8.2 for read receipts, typing indicators and synchronized auto-delete settings. Each encrypted attachment can be up to 64 MiB.
+
+<details>
+<summary>2.6.7–2.8.0</summary>
 
 **2.8.0** rescans local timeline videos to fill missing covers and remove black ones. The server and shared client try later frames for a usable cover. If none is found, the post uses the video placeholder.
 
@@ -24,6 +29,8 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 **2.6.7**: In Profile → Account deletion, choose automatic deletion after 3 months, 6 months, 1 year, 2 years, or 3 years without signing in. The default is 1 year. Each successful sign-in restarts the countdown. You can also confirm immediate deletion with your password on the same page.
 
 Use Forgot password? on the sign-in screen to set a new password with your username and the six-digit code from your authenticator app. Recovery requires previously enabled two-factor authentication. A successful reset signs out existing devices.
+
+</details>
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-Download-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.fm619.paperphoneplus)
 [![F-Droid](https://img.shields.io/badge/F--Droid-Download-1976D2?logo=f-droid)](https://f-droid.org/zh_Hans/packages/com.fm619.paperphoneplus/)
@@ -62,7 +69,7 @@ Use Forgot password? on the sign-in screen to set a new password with your usern
 ## Features
 | Feature | Description |
 |---------|-------------|
-| 🔐 End-to-End Encryption | Stateless ECDH + XSalsa20-Poly1305 — ephemeral keys per message, forward secrecy, Signal-style safety number verification |
+| 🔐 End-to-End Encryption | Private messages use X25519 key agreement and Ed25519 signatures. Compare safety numbers through a trusted channel. |
 | 🗝️ Zero-knowledge encryption | For encrypted conversations, the server stores ciphertext while still processing essential account, contact/group, routing, and push metadata. Identity private keys and Sender Keys remain local: Web uses AES-GCM-wrapped IndexedDB, while Android, iOS, Windows, and macOS clients use operating-system secure storage |
 | 🎭 Text appearance & extra encryption | In Profile > Message privacy, set an extra password for every chat on this device and render message bodies in one of eight text appearances; supports manual locking and automatic locking after leaving the foreground |
 | 📹 Video & Voice Calls | LiveKit SFU for 1:1 calls and meetings (up to 100 participants), host mute-all and lecture mode |
@@ -71,7 +78,7 @@ Use Forgot password? on the sign-in screen to set a new password with your usern
 | 📨 Reliable Message Sync | Bidirectional heartbeat, dead-connection detection, persistent outbox, idempotent client message IDs, and server-sequence catch-up recover messages even when push arrives but realtime delivery is lost |
 | 📴 Offline Access | Account-isolated caching for contacts, groups, up to 2,000 messages per conversation, Moments, Timeline, and media; offline sends remain queued and retry automatically |
 | 🔎 Unicode Friend Search | IME composition protection, NFC normalization, and UTF-8 query encoding provide reliable Chinese username and nickname search |
-| 👥 Group Chat | Up to 2000 members, switchable "Encrypted" / "Unencrypted" modes (owner-only toggle, switching clears chat history). Encrypted mode uses Signal-style Sender Key protocol (XSalsa20-Poly1305 symmetric encryption + ECDH key distribution) — only group members can decrypt messages; bots are disabled in encrypted mode. Do Not Disturb mode, member management |
+| 👥 Group Chat | Up to 2,000 members. Groups use Sender Key encryption and signed messages. Membership changes rotate keys. |
 | 👫 Friend System | Friend requests require approval with up to 512-char message; custom nicknames; multi-tag grouping |
 | ⏱️ Auto-Delete Messages | 5 tiers (never / 1 day / 3 days / 1 week / 1 month), settable by either party in DMs, owner-only in groups |
 | 🔔 Native push notifications | FCM + ntfy + APNS for Android and iOS clients |
@@ -148,17 +155,19 @@ Cryptographic Layer
 
 ### Docker Compose (recommended)
 ```bash
-git clone <repo-url> && cd paperphone-plus
-cp server/.env.example server/.env
-# Edit DB_PASS / REDIS_PASS / JWT_SECRET / LIVEKIT_URL, then:
+git clone https://github.com/619dev/Paperphone-plus.git && cd Paperphone-plus
+test -e .env || cp server/.env.example .env
+# Edit DB_PASS / MYSQL_ROOT_PASSWORD / REDIS_PASS / JWT_SECRET / ADMIN_PASSWORD / LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET, then:
+docker compose config --quiet
 docker compose up -d
 curl -fsS http://localhost:3000/health
 ```
 
 ### Local development (not a Web deployment)
 ```bash
-cd server && cp .env.example .env && cargo run --release
-cd client && npm install && npm run dev  # shared frontend source only
+(cd server && { test -e .env || cp .env.example .env; })
+(cd server && cargo run --release)
+npm --prefix client ci && npm --prefix client run dev  # shared frontend source only
 ```
 
 ---
@@ -292,7 +301,7 @@ APNS (Apple Push Notification Service) sends push notifications to native iOS ap
 2. Click **+** to create a new Key → check **Apple Push Notifications service (APNs)** → Register
 3. **Download the `.p8` file** (⚠️ can only be downloaded once!) and note the **Key ID**
 4. Note your **Team ID** from the Apple Developer Membership page (10-char alphanumeric)
-5. Add to `server/.env`:
+5. Add to `.env`:
 
 ```env
 APNS_TEAM_ID=AB12CD34EF

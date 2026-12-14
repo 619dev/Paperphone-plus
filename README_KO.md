@@ -2,10 +2,15 @@
 
 WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Poly1305 메시지별 암호화, 실시간 영상 통화, 서버 로컬 영구 파일 저장소, 다국어 지원 및 Android, iOS, Windows, macOS 네이티브 클라이언트를 지원합니다.
 
-[![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.8.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.8.2-orange)](client/package.json)
+
+**2.8.2** 다른 서버의 친구와도 같은 채팅 화면에서 인용 답장, 일괄 다운로드, 스티커, 사진, 동영상, 음성 메시지 및 파일 전송을 이용할 수 있습니다. 채팅 중에는 하단 탭이 숨겨집니다. 음성 및 영상 통화는 같은 서버에서만 가능합니다. 읽음 확인, 입력 중 표시 및 자동 삭제 기간 동기화를 사용하려면 양쪽 앱과 서버를 2.8.2로 업데이트하세요. 암호화된 첨부 파일은 각각 최대 64 MiB입니다.
+
+<details>
+<summary>2.6.7–2.8.0</summary>
 
 **2.8.0**은 로컬 타임라인 동영상을 다시 검사해 누락된 표지를 채우고 검은 표지를 제거합니다. 서버와 클라이언트가 뒤쪽 구간을 탐색하며, 쓸 수 있는 화면이 없으면 기본 동영상 표시가 나타납니다.
 
@@ -24,6 +29,8 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 **2.6.7**: 프로필 → 계정 삭제 설정에서 3개월, 6개월, 1년, 2년 또는 3년 동안 로그인하지 않으면 계정이 자동으로 삭제되도록 설정할 수 있습니다. 기본값은 1년이며 로그인에 성공할 때마다 기간이 다시 시작됩니다. 같은 화면에서 비밀번호를 확인해 계정을 즉시 삭제할 수도 있습니다.
 
 로그인 화면의 ‘비밀번호를 잊으셨나요?’에서 사용자 이름과 인증 앱의 6자리 코드로 새 비밀번호를 설정할 수 있습니다. 2단계 인증을 미리 활성화한 계정만 복구할 수 있으며, 재설정하면 기존 기기에서 로그아웃됩니다.
+
+</details>
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-다운로드-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.fm619.paperphoneplus)
 [![F-Droid](https://img.shields.io/badge/F--Droid-다운로드-1976D2?logo=f-droid)](https://f-droid.org/zh_Hans/packages/com.fm619.paperphoneplus/)
@@ -62,7 +69,7 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 ## 기능
 | 기능 | 설명 |
 |------|------|
-| 🔐 종단간 암호화 | 무상태 ECDH + XSalsa20-Poly1305 — 메시지별 임시 키 생성, 순방향 비밀성, Signal 방식 안전 번호 검증 |
+| 🔐 종단간 암호화 | 개인 메시지는 X25519 키 교환과 Ed25519 서명을 사용합니다. 신뢰할 수 있는 경로로 안전 번호를 비교하세요. |
 | 🗝️ 제로 지식 암호화 | 암호화된 대화의 경우 서버는 암호문을 저장하지만, 계정·연락처/그룹·라우팅·푸시에 필요한 메타데이터는 처리합니다. 식별 개인 키와 Sender Key는 로컬에만 저장되며, Web은 AES-GCM으로 래핑한 IndexedDB를, Android·iOS·Windows·macOS는 OS 보안 저장소를 사용합니다 |
 | 🎭 텍스트 모양과 추가 암호화 | 프로필 > 메시지 개인정보에서 이 기기의 모든 채팅에 추가 비밀번호를 설정하고 8가지 텍스트 모양으로 본문을 표시합니다. 수동 잠금과 자동 잠금 지원 |
 | 📹 영상 및 음성 통화 | 1:1 통화와 회의 모두 LiveKit SFU 사용 (최대 100명), 전체 음소거 및 강의 모드 |
@@ -71,7 +78,7 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 | 📨 신뢰성 있는 메시지 동기화 | 양방향 하트비트, 반개방 연결 감지, 영구 보낼 편지함, 멱등 메시지 ID 및 서버 시퀀스 커서 기반 누락 복구 |
 | 📴 오프라인 접근 | 계정별로 연락처, 그룹, 대화당 최대 2,000개 메시지, 모먼트, 타임라인 및 미디어를 캐시하며 오프라인 전송은 자동 재시도 |
 | 🔎 Unicode 친구 검색 | IME 조합 보호, NFC 정규화 및 UTF-8 쿼리 인코딩으로 중국어 사용자 이름과 별명을 안정적으로 검색 |
-| 👥 그룹 채팅 | 최대 2000명, "암호화" / "비암호화" 모드 전환 가능 (그룹 소유자만 전환 가능, 전환 시 채팅 기록 삭제). 암호화 모드는 Signal 스타일 Sender Key 프로토콜 (XSalsa20-Poly1305 대칭 암호화 + ECDH 키 배포) 사용 — 그룹 멤버만 메시지 복호화 가능, 암호화 모드에서는 봇 사용 불가. 방해 금지 모드, 멤버 관리 |
+| 👥 그룹 채팅 | 최대 2,000명. Sender Key 암호화와 메시지 서명을 사용하며 멤버가 바뀌면 키도 교체합니다. |
 | 👫 친구 시스템 | 친구 요청 시 최대 512자 메시지와 함께 승인 필요; 사용자 지정 별명; 다중 태그 분류 |
 | ⏱️ 메시지 자동 삭제 | 5단계 (없음 / 1일 / 3일 / 1주일 / 1개월), DM에서는 양쪽 모두 설정 가능, 그룹에서는 소유자만 설정 가능 |
 | 🔔 Native push notifications | FCM + ntfy + APNS for Android and iOS clients |
@@ -148,17 +155,19 @@ Shared frontend source (client/, not deployed independently)
 
 ### Docker Compose (recommended)
 ```bash
-git clone <repo-url> && cd paperphone-plus
-cp server/.env.example server/.env
-# Edit DB_PASS / REDIS_PASS / JWT_SECRET / LIVEKIT_URL, then:
+git clone https://github.com/619dev/Paperphone-plus.git && cd Paperphone-plus
+test -e .env || cp server/.env.example .env
+# Edit DB_PASS / MYSQL_ROOT_PASSWORD / REDIS_PASS / JWT_SECRET / ADMIN_PASSWORD / LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET, then:
+docker compose config --quiet
 docker compose up -d
 curl -fsS http://localhost:3000/health
 ```
 
 ### Local development (not a Web deployment)
 ```bash
-cd server && cp .env.example .env && cargo run --release
-cd client && npm install && npm run dev  # shared frontend source only
+(cd server && { test -e .env || cp .env.example .env; })
+(cd server && cargo run --release)
+npm --prefix client ci && npm --prefix client run dev  # shared frontend source only
 ```
 
 ---
@@ -292,7 +301,7 @@ APNS (Apple Push Notification Service)는 Capacitor로 빌드된 iOS 네이티�
 2. **+** 클릭하여 새 Key 생성 → **Apple Push Notifications service (APNs)** 체크 → 등록
 3. **`.p8` 파일 다운로드** (⚠️ 한 번만 다운로드 가능!) 및 **Key ID** 기록
 4. Apple Developer Membership 페이지에서 **Team ID** 기록 (10자 영숫자)
-5. `server/.env`에 추가:
+5. `.env`에 추가:
 
 ```env
 APNS_TEAM_ID=AB12CD34EF

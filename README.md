@@ -2,10 +2,15 @@
 
 一款微信风格的端对端加密即时通讯应用，采用无状态 ECDH + XSalsa20-Poly1305 逐消息加密，支持 Android、iOS、Windows、macOS 原生客户端与服务器本地文件存储。
 
-[![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.8.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.8.2-orange)](client/package.json)
+
+**2.8.2** 跨服私聊与本服私聊使用同一界面。可引用回复、批量下载、发送贴纸、图片、视频、语音消息和文件。会话内隐藏底部导航，跨服不提供语音或视频通话。 双方的客户端和服务器均升级到 2.8.2 后，可同步已读回执、输入提示和自动删除期限。 每个加密附件最多 64 MiB。
+
+<details>
+<summary>2.6.7–2.8.0</summary>
 
 **2.8.0** 后台重扫本服视频贴文，补齐缺失封面并移除黑屏封面。服务端和共享前端都会尝试从视频后段选取非黑屏画面，找不到时贴文显示无封面占位图。
 
@@ -24,6 +29,8 @@
 **2.6.7**：在「个人资料 → 账号删除」中，可以选择连续 3 个月、6 个月、1 年、2 年或 3 年未登录时自动删除账号，默认 1 年。每次成功登录都会重新计时。同一页面也可以输入密码确认立即删除账号。
 
 登录页的「忘记密码？」可用用户名和验证器应用的六位验证码设置新密码。只有提前启用双因素验证的账号才能找回。重置后旧设备会退出登录。
+
+</details>
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-下载-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.fm619.paperphoneplus)
 [![F-Droid](https://img.shields.io/badge/F--Droid-下载-1976D2?logo=f-droid)](https://f-droid.org/zh_Hans/packages/com.fm619.paperphoneplus/)
@@ -62,7 +69,7 @@
 ## 特性
 | 功能 | 说明 |
 |------|------|
-| 🔐 端对端加密 | 无状态 ECDH + XSalsa20-Poly1305，逐消息临时密钥，前向保密，Signal 风格安全号码验证 |
+| 🔐 端对端加密 | 私聊消息使用 X25519 加密协商和 Ed25519 签名。请通过可信渠道核对安全号码。 |
 | 🗝️ 零知识加密保护 | 对加密会话内容，服务器只存储密文，但仍会处理账号、好友/群组、路由和推送等必要元数据。身份私钥与 Sender Key 仅在本地保存：Web 使用 AES-GCM 包装的 IndexedDB，Android、iOS、Windows 和 macOS 客户端使用操作系统安全存储 |
 | 🎭 文本外观与额外加密 | 在“个人信息 > 消息隐私”中为本设备所有聊天设置额外密码，并将正文转换为 8 种可选文本外观；支持手动锁定和离开前台后自动锁定 |
 | 📹 视频/语音通话 | 1:1 私聊和群会议统一使用 LiveKit SFU（最多100人），主席全员静音、讲课模式 |
@@ -71,7 +78,7 @@
 | 📨 可靠消息同步 | WebSocket 双向心跳与半死连接检测、持久化发件箱、客户端消息 ID 幂等、服务端序号增量同步；即使通知到达但实时连接丢包，重连后也会自动补齐 |
 | 📴 离线访问 | 按账户隔离缓存联系人、群组、每会话最多 2000 条聊天记录、朋友圈、时间线及媒体；离线发送进入本地队列，联网后自动重试；可在个人资料中手动清理 |
 | 🔎 Unicode 好友搜索 | 中文输入法组合状态保护、NFC 归一化与 UTF-8 参数编码，支持可靠搜索中文用户名和昵称 |
-| 👥 群聊 | 最多 2000 人群组，支持「加密」与「未加密」两种模式（群主可切换，切换清空历史消息）。加密模式采用 Signal 风格 Sender Key 协议（XSalsa20-Poly1305 对称加密 + ECDH 密钥分发），仅群成员可解密消息；加密模式下无法使用群机器人。免打扰模式，成员管理 |
+| 👥 群聊 | 群聊最多 2,000 人，采用 Sender Key 加密和消息签名。成员变动后更新密钥。 |
 | 👫 好友系统 | 添加好友需对方审核，支持 512 字验证消息；备注名称；好友标签分组 |
 | ⏱️ 消息自动删除 | 5 档可选（永不/1天/3天/1周/1月），私聊双方均可设置，群聊群主专属 |
 | 🔔 原生消息推送 | FCM + ntfy + APNS，支持 Android 与 iOS 客户端离线通知 |
@@ -148,17 +155,19 @@ PaperPhonePlus 将“本地账号状态”“实时连接状态”和“消息�
 
 ### Docker Compose（推荐）
 ```bash
-git clone <repo-url> && cd paperphone-plus
-cp server/.env.example server/.env
-# 编辑 DB_PASS / REDIS_PASS / JWT_SECRET / LIVEKIT_URL 等
+git clone https://github.com/619dev/Paperphone-plus.git && cd Paperphone-plus
+test -e .env || cp server/.env.example .env
+# 编辑 DB_PASS / MYSQL_ROOT_PASSWORD / REDIS_PASS / JWT_SECRET / ADMIN_PASSWORD / LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET 等
+docker compose config --quiet
 docker compose up -d
 curl -fsS http://localhost:3000/health
 ```
 
 ### 本地开发（不是 Web 部署）
 ```bash
-cd server && cp .env.example .env && cargo run --release
-cd client && npm install && npm run dev  # 仅调试共享前端代码
+(cd server && { test -e .env || cp .env.example .env; })
+(cd server && cargo run --release)
+npm --prefix client ci && npm --prefix client run dev  # 仅调试共享前端代码
 ```
 
 ---
@@ -219,7 +228,7 @@ cd client && npm install && npm run dev  # 仅调试共享前端代码
 ### 配置 FCM（Capacitor 原生 Android App）
 1. 在 [Firebase Console](https://console.firebase.google.com) 创建项目并添加 Android 应用
 2. 进入 Project Settings → Service accounts → Generate new private key，下载 JSON 文件
-3. 从 JSON 文件中提取以下三个字段，填入 `server/.env`：
+3. 从 JSON 文件中提取以下三个字段，填入 `.env`：
 
 ```env
 FCM_PROJECT_ID=your_firebase_project_id
@@ -311,7 +320,7 @@ APNS (Apple Push Notification Service) 用于向原生 iOS App 发送推送通�
 2. 点击 **+** 创建新 Key → 勾选 **Apple Push Notifications service (APNs)** → Register
 3. **下载 `.p8` 文件**（⚠️ 只能下载一次！），记录页面上的 **Key ID**
 4. 在 Apple Developer 账号页面记录你的 **Team ID**（10 位字母数字）
-5. 填入 `server/.env`：
+5. 填入 `.env`：
 
 ```env
 APNS_TEAM_ID=AB12CD34EF
@@ -526,6 +535,9 @@ paperphoneplus/
 | `user_totp` | TOTP 两步验证密钥与恢复码 |
 | `sessions` | 多设备会话、Refresh Token 哈希、长期凭证有效期与撤销状态 |
 | `friend_tags` / `friend_tag_assignments` | 好友标签系统 |
+| `federated_contacts` | 跨服好友关系、自动删除期限和设置版本 |
+| `federated_private_messages` | 本站保存的跨服私聊密文、签名头和已读时间 |
+| `federated_contact_outbox` | 待投递事件和回查凭据 |
 | `timeline_posts` | 时间线帖子（文字 ≤2000 字，支持匿名） |
 | `timeline_media` | 时间线媒体（图片/视频，每帖最多 50 个） |
 | `timeline_likes` | 时间线点赞 |
@@ -537,21 +549,10 @@ paperphoneplus/
 ---
 
 ## 安全模型
-```
-注册时:
-  设备本地生成 IK（身份密钥）+ SPK（签名预密钥）+ 20x OPK（一次性预密钥）
-  公钥上传服务器；身份私钥在本地安全存储中按账号隔离，不上传服务器
 
-发送消息时:
-  发送方下载接收方 IK 公钥
-  生成临时 ECDH 密钥对（每条消息独立）
-  X25519 ECDH → 共享秘密 → XSalsa20-Poly1305 加密
-  临时公钥附在消息 header 中，接收方解密后销毁
+私聊使用 X25519 协商密钥，使用 Ed25519 对消息上下文和密文签名。设备分别为收件人和发送者的历史记录加密。跨服首次联系时客户端固定对方公钥，可在聊天设置中通过独立可信渠道比对安全号码。
 
-服务器所见:
-  ✅ 密文 blob + 路由元数据（发件人/收件人 UUID）
-  ❌ 明文 / 私钥 / 临时密钥 / 通话内容
-```
+群聊和跨服私聊的图片、视频、语音消息和文件使用独立的 AES-GCM 密钥加密后再上传。文件密钥随加密消息发送。普通本服私聊的附件沿用原有上传流程。服务器仍需处理账号、路由、时间、投递和已读等元数据。聊天自动删除期限与附件存储期限分开管理。
 
 ---
 

@@ -89,7 +89,7 @@ export const en: Record<string, string> = {
   'contacts.remote_request_pending': "Awaiting acceptance",
   'contacts.remote_remove_confirm': "Remove this cross-server contact?",
   'contacts.remote_chat': "Chat",
-  'chat.federated_text_only': "Cross-server private chats support end-to-end encrypted text.",
+  'chat.federated_upgrade': "Upgrade both clients and servers to 2.8.2 for read receipts, typing indicators and synchronized auto-delete settings.",
   'chat.federated_unavailable': "Cross-server messages are unavailable.",
   'chat.federated_safety_number': "Safety number",
   'contacts.federated_search_help': "Enter a local username or look up bob1@example.com on a server enabled by your administrator.",
@@ -119,7 +119,7 @@ export const en: Record<string, string> = {
   'group.federated_qr_confirm': "Join the group hosted by {host}?",
   'group.federated_member_remove_confirm': "Remove this cross-server member?",
   'group.federated_qr_failed': "Could not join the cross-server group. Check that the QR code is valid and your administrator has enabled the server.",
-  'chat.group_attachment_limit': "Each group attachment can be up to 64 MiB.",
+  'chat.group_attachment_limit': "Each encrypted attachment can be up to 64 MiB.",
   'group.federated_qr_queued': "Cross-server join requested. The group will appear in your group list after confirmation.",
   'chat.open_encrypted_attachment': "Open encrypted attachment",
   'group.federated_invites': "Cross-server group invitations",
@@ -328,7 +328,7 @@ export const en: Record<string, string> = {
   // Chat encryption
   'chat.settings': 'Chat Settings',
   'chat.e2e_enabled': 'End-to-End Encryption Enabled',
-  'chat.e2e_desc': 'Messages are encrypted with hybrid quantum-safe encryption (X25519 + Kyber KEM). Only you and the recipient can read them.',
+  'chat.e2e_desc': "Private messages use X25519 key agreement and Ed25519 signatures. Compare safety numbers through a trusted channel.",
   'chat.decrypt_failed': 'Unable to decrypt this message',
 
   // Password

@@ -2,10 +2,15 @@
 
 Мессенджер со сквозным шифрованием в стиле WeChat. Бессостоянный ECDH + XSalsa20-Poly1305 шифрование для каждого сообщения, видеозвонки в реальном времени, локальное постоянное хранение файлов, поддержка нескольких языков и нативные клиенты Android, iOS, Windows и macOS.
 
-[![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Версия-2.8.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Версия-2.8.2-orange)](client/package.json)
+
+**2.8.2** Для переписки между серверами используется тот же экран, что и для локальных чатов. Доступны ответы с цитатой, пакетное скачивание, стикеры, фото, видео, голосовые сообщения и файлы. Нижняя панель скрыта. Аудио- и видеозвонки доступны только внутри одного сервера. Обновите оба клиента и сервера до версии 2.8.2 для синхронизации отметок о прочтении, индикатора набора текста и срока автоудаления. Размер каждого зашифрованного вложения ограничен 64 МиБ.
+
+<details>
+<summary>2.6.7–2.8.0</summary>
 
 **2.8.0** повторно проверяет локальные видео в ленте, добавляет недостающие обложки и убирает чёрные. Сервер и клиент ищут подходящий кадр дальше по видео. Если его нет, публикация отображается с заглушкой.
 
@@ -24,6 +29,8 @@
 **2.6.7**: В разделе «Профиль → Удаление аккаунта» можно выбрать автоматическое удаление после 3 месяцев, 6 месяцев, 1 года, 2 лет или 3 лет без входа. По умолчанию установлен срок 1 год. Каждый успешный вход запускает отсчёт заново. На той же странице можно подтвердить немедленное удаление паролем.
 
 На экране входа выберите «Забыли пароль?», чтобы задать новый пароль с помощью имени пользователя и шестизначного кода из приложения-аутентификатора. Для восстановления двухфакторная аутентификация должна быть включена заранее. После сброса сеансы на ранее подключённых устройствах завершаются.
+
+</details>
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-Скачать-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.fm619.paperphoneplus)
 [![F-Droid](https://img.shields.io/badge/F--Droid-Скачать-1976D2?logo=f-droid)](https://f-droid.org/zh_Hans/packages/com.fm619.paperphoneplus/)
@@ -62,7 +69,7 @@
 ## Функции
 | Функция | Описание |
 |---------|----------|
-| 🔐 Сквозное шифрование | Бессостоянный ECDH + XSalsa20-Poly1305 — эфемерные ключи для каждого сообщения, прямая секретность, верификация номера безопасности в стиле Signal |
+| 🔐 Сквозное шифрование | Личные сообщения используют X25519 для обмена ключами и подписи Ed25519. Сверьте номера безопасности по доверенному каналу. |
 | 🗝️ Шифрование с нулевым знанием | Для зашифрованных диалогов сервер хранит шифротекст, но обрабатывает необходимые метаданные учётных записей, контактов/групп, маршрутизации и push-уведомлений. Приватные ключи идентичности и Sender Keys хранятся локально: Web использует IndexedDB с обёрткой AES-GCM, а Android, iOS, Windows и macOS — защищённое хранилище ОС |
 | 🎭 Оформление текста и дополнительное шифрование | В разделе «Профиль > Конфиденциальность сообщений» задайте дополнительный пароль для всех чатов на этом устройстве и выберите одно из восьми оформлений; поддержаны ручная и автоматическая блокировка |
 | 📹 Видео- и аудиозвонки | LiveKit SFU для звонков 1:1 и конференций (до 100 участников), отключение микрофонов и режим лекции |
@@ -71,7 +78,7 @@
 | 📨 Надёжная синхронизация сообщений | Двусторонний heartbeat, обнаружение полуоткрытых соединений, постоянная очередь исходящих, идемпотентные ID и догрузка по курсору серверной последовательности |
 | 📴 Офлайн-доступ | Изолированный по аккаунтам кэш контактов, групп, до 2 000 сообщений на диалог, Моментов, Ленты и медиа; офлайн-отправления повторяются автоматически |
 | 🔎 Unicode-поиск друзей | Защита композиции IME, нормализация NFC и кодирование UTF-8 обеспечивают надёжный поиск китайских имён пользователей и никнеймов |
-| 👥 Групповой чат | До 2000 участников, переключаемые режимы «Зашифрованный» / «Незашифрованный» (только владелец, при переключении история чата очищается). Зашифрованный режим использует протокол Sender Key в стиле Signal (симметричное шифрование XSalsa20-Poly1305 + распределение ключей ECDH) — только участники группы могут расшифровать сообщения; боты недоступны в зашифрованном режиме. Режим «Не беспокоить», управление участниками |
+| 👥 Групповой чат | До 2 000 участников. Сообщения подписываются и шифруются с помощью Sender Key. При изменении состава группы ключи обновляются. |
 | 👫 Система друзей | Заявки в друзья требуют одобрения с сообщением до 512 символов; пользовательские никнеймы; группировка по нескольким тегам |
 | ⏱️ Автоудаление сообщений | 5 уровней (никогда / 1 день / 3 дня / 1 неделя / 1 месяц), настраивается любой стороной в личных сообщениях, только владельцем в группах |
 | 🔔 Native push notifications | FCM + ntfy + APNS for Android and iOS clients |
@@ -148,17 +155,19 @@ Shared frontend source (client/, not deployed independently)
 
 ### Docker Compose (recommended)
 ```bash
-git clone <repo-url> && cd paperphone-plus
-cp server/.env.example server/.env
-# Edit DB_PASS / REDIS_PASS / JWT_SECRET / LIVEKIT_URL, then:
+git clone https://github.com/619dev/Paperphone-plus.git && cd Paperphone-plus
+test -e .env || cp server/.env.example .env
+# Edit DB_PASS / MYSQL_ROOT_PASSWORD / REDIS_PASS / JWT_SECRET / ADMIN_PASSWORD / LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET, then:
+docker compose config --quiet
 docker compose up -d
 curl -fsS http://localhost:3000/health
 ```
 
 ### Local development (not a Web deployment)
 ```bash
-cd server && cp .env.example .env && cargo run --release
-cd client && npm install && npm run dev  # shared frontend source only
+(cd server && { test -e .env || cp .env.example .env; })
+(cd server && cargo run --release)
+npm --prefix client ci && npm --prefix client run dev  # shared frontend source only
 ```
 
 ---
@@ -292,7 +301,7 @@ APNS (Apple Push Notification Service) отправляет push-уведомл�
 2. Нажмите **+** для создания нового ключа → отметьте **Apple Push Notifications service (APNs)** → Register
 3. **Скачайте файл `.p8`** (⚠️ можно скачать только один раз!) и запишите **Key ID**
 4. Запишите ваш **Team ID** со страницы Apple Developer Membership (10-символьный буквенно-цифровой код)
-5. Добавьте в `server/.env`:
+5. Добавьте в `.env`:
 
 ```env
 APNS_TEAM_ID=AB12CD34EF

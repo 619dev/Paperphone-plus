@@ -2,10 +2,15 @@
 
 WeChat スタイルのエンドツーエンド暗号化メッセンジャー。ステートレス ECDH + XSalsa20-Poly1305 によるメッセージごとの暗号化、リアルタイムビデオ通話、サーバー内ローカル永続ストレージ、多言語サポート、Android・iOS・Windows・macOS ネイティブクライアントに対応。
 
-[![Rust](https://img.shields.io/badge/Rust-1.83+-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/バージョン-2.8.0-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/バージョン-2.8.2-orange)](client/package.json)
+
+**2.8.2** 他のサーバーの友だちとも通常と同じチャット画面で、引用返信、一括ダウンロード、ステッカー・画像・動画・音声メッセージ・ファイルの送信ができます。チャット中は下部タブが隠れます。音声通話とビデオ通話は同じサーバー内でのみ利用できます。 既読、入力中の表示、自動削除期間の同期には、双方のクライアントとサーバーを 2.8.2 に更新してください。 暗号化された添付ファイルは各 64 MiB までです。
+
+<details>
+<summary>2.6.7–2.8.0</summary>
 
 **2.8.0** はローカルのタイムライン動画を再検査し、不足したカバーを補い、黒いカバーを取り除きます。サーバーとクライアントは後続のフレームを探し、使える画像が見つからなければ動画のプレースホルダーを表示します。
 
@@ -24,6 +29,8 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 **2.6.7**：「プロフィール → アカウントの削除」で、3か月、6か月、1年、2年、3年のいずれかの未ログイン期間を設定できます。既定値は1年です。ログインに成功するたびに期間がリセットされます。同じ画面でパスワードを入力して、アカウントを今すぐ削除することもできます。
 
 ログイン画面の「パスワードをお忘れですか？」から、ユーザー名と認証アプリの6桁のコードで新しいパスワードを設定できます。事前に二要素認証を有効にしていた場合のみ復旧できます。再設定後は既存の端末がログアウトします。
+
+</details>
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-ダウンロード-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.fm619.paperphoneplus)
 [![F-Droid](https://img.shields.io/badge/F--Droid-ダウンロード-1976D2?logo=f-droid)](https://f-droid.org/zh_Hans/packages/com.fm619.paperphoneplus/)
@@ -62,7 +69,7 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 ## 機能一覧
 | 機能 | 説明 |
 |------|------|
-| 🔐 エンドツーエンド暗号化 | ステートレス ECDH + XSalsa20-Poly1305 — メッセージごとの一時鍵、Forward Secrecy、Signal スタイルの安全番号検証 |
+| 🔐 エンドツーエンド暗号化 | 個別メッセージには X25519 の鍵共有と Ed25519 署名を使用します。信頼できる経路で安全番号を照合してください。 |
 | 🗝️ ゼロ知識暗号化 | 暗号化された会話ではサーバーは暗号文を保存しますが、アカウント、連絡先/グループ、ルーティング、プッシュに必要なメタデータは処理します。アイデンティティ秘密鍵と Sender Key はローカルにのみ保存され、Web は AES-GCM でラップした IndexedDB、Android、iOS、Windows、macOS は OS のセキュアストレージを使用 |
 | 🎭 文字表現と追加暗号化 | 「プロフィール > メッセージのプライバシー」で本デバイスの全チャットに追加パスワードを設定し、8 種類の文字表現で本文を表示。手動ロックと自動ロックに対応 |
 | 📹 ビデオ・音声通話 | 1:1通話と会議の両方に LiveKit SFU（最大100人）、全員ミュートと講義モード |
@@ -71,7 +78,7 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 | 📨 高信頼メッセージ同期 | 双方向ハートビート、半死接続検出、永続送信ボックス、冪等メッセージ ID、サーバーシーケンスカーソルによる差分補完 |
 | 📴 オフラインアクセス | アカウント別に連絡先、グループ、会話ごと最大 2,000 件のメッセージ、モーメンツ、タイムライン、メディアをキャッシュ。オフライン送信は自動再試行 |
 | 🔎 Unicode フレンド検索 | IME 変換中の誤送信防止、NFC 正規化、UTF-8 クエリ符号化により、中国語のユーザー名とニックネームを確実に検索 |
-| 👥 グループチャット | 最大 2000 人、「暗号化」/「非暗号化」モード切替可能（オーナーのみ、切替時にチャット履歴クリア）。暗号化モードは Signal 風 Sender Key プロトコル（XSalsa20-Poly1305 対称暗号 + ECDH 鍵配布）を使用 — グループメンバーのみ復号可能、暗号化モードではボット使用不可。おやすみモード、メンバー管理 |
+| 👥 グループチャット | 最大 2,000 人。Sender Key で暗号化し、メッセージに署名します。メンバーの変更時に鍵を更新します。 |
 | 👫 フレンドシステム | 友達リクエストは承認制（最大 512 文字のメッセージ付き）、ニックネーム設定、マルチタググループ化 |
 | ⏱️ メッセージ自動削除 | 5 段階（なし / 1 日 / 3 日 / 1 週間 / 1 ヶ月）、DM では双方が設定可能、グループではオーナーのみ |
 | 🔔 Native push notifications | FCM + ntfy + APNS for Android and iOS clients |
@@ -148,17 +155,19 @@ Shared frontend source (client/, not deployed independently)
 
 ### Docker Compose (recommended)
 ```bash
-git clone <repo-url> && cd paperphone-plus
-cp server/.env.example server/.env
-# Edit DB_PASS / REDIS_PASS / JWT_SECRET / LIVEKIT_URL, then:
+git clone https://github.com/619dev/Paperphone-plus.git && cd Paperphone-plus
+test -e .env || cp server/.env.example .env
+# Edit DB_PASS / MYSQL_ROOT_PASSWORD / REDIS_PASS / JWT_SECRET / ADMIN_PASSWORD / LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET, then:
+docker compose config --quiet
 docker compose up -d
 curl -fsS http://localhost:3000/health
 ```
 
 ### Local development (not a Web deployment)
 ```bash
-cd server && cp .env.example .env && cargo run --release
-cd client && npm install && npm run dev  # shared frontend source only
+(cd server && { test -e .env || cp .env.example .env; })
+(cd server && cargo run --release)
+npm --prefix client ci && npm --prefix client run dev  # shared frontend source only
 ```
 
 ---
@@ -292,7 +301,7 @@ APNS（Apple Push Notification Service）は Capacitor で構築されたネイ�
 2. **+** をクリックして新しい Key を作成 → **Apple Push Notifications service (APNs)** にチェック → Register
 3. **`.p8` ファイルをダウンロード**（⚠️ ダウンロードは 1 回のみ！）、**Key ID** をメモ
 4. Apple Developer メンバーシップページから **Team ID** をメモ（10 文字の英数字）
-5. `server/.env` に追加：
+5. `.env` に追加：
 
 ```env
 APNS_TEAM_ID=AB12CD34EF

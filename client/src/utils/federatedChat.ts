@@ -1,3 +1,4 @@
+import { decodeMessagePayload, encodeMessagePayload, type ReplyReference } from './messagePayload'
 import { readGroupAttachment } from '../crypto/groupAttachments'
 
 export interface FederatedContact {
@@ -36,4 +37,29 @@ export function decodeContent(text: string, from: string): Content {
     if (meta && new URL(meta.url).origin === 'https://' + from.split('@')[1]) return data
   }
   throw new Error('Invalid federated message')
+}
+
+
+export function packFederatedMessage(body: string, kind: string, reply: ReplyReference | null) {
+  let content: Content
+  if (kind === 'text') content = { kind, text: body }
+  else if (kind === 'sticker') {
+    const sticker = JSON.parse(body)
+    content = { kind, fileId: sticker.fileId, type: sticker.stickerType || 'static' }
+  } else if (kind === 'voice' || kind === 'image' || kind === 'video' || kind === 'file') {
+    content = { kind, value: body }
+  } else throw new Error('Unsupported federated content')
+  return encodeMessagePayload(encodeContent(content), reply)
+}
+
+export function unpackFederatedMessage(text: string, from: string) {
+  const { body, reply } = decodeMessagePayload(text)
+  if (reply && ![reply.senderId, reply.senderName, reply.msgType, reply.preview].every(value => typeof value === 'string')) {
+    throw new Error('Invalid reply')
+  }
+  const content = decodeContent(body, from)
+  const display = content.kind === 'text' ? content.text : content.kind === 'sticker'
+    ? JSON.stringify({ url: '/api/stickers/proxy/' + content.fileId, fileId: content.fileId, stickerType: content.type })
+    : content.value
+  return { msg_type: content.kind, decrypted: encodeMessagePayload(display, reply ?? null) }
 }

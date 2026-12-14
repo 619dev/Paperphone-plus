@@ -94,7 +94,7 @@ export const zh: Record<string, string> = {
   'contacts.remote_request_pending': "等待对方确认",
   'contacts.remote_remove_confirm': "移除这位跨服联系人？",
   'contacts.remote_chat': "聊天",
-  'chat.federated_text_only': "跨服私聊支持端到端加密文字消息。",
+  'chat.federated_upgrade': "双方的客户端和服务器均升级到 2.8.2 后，可同步已读回执、输入提示和自动删除期限。",
   'chat.federated_unavailable': "跨服消息暂不可用。",
   'chat.federated_safety_number': "安全号码",
   'contacts.federated_search_help': "输入本服用户名，或用 bob1@example.com 查询管理员已启用的服务器。",
@@ -125,7 +125,7 @@ export const zh: Record<string, string> = {
   'group.federated_qr_confirm': "加入由 {host} 托管的群聊？",
   'group.federated_member_remove_confirm': "移除这位跨服群成员？",
   'group.federated_qr_failed': "无法加入跨服群聊。请确认二维码有效，且管理员已启用该服务器。",
-  'chat.group_attachment_limit': "群附件每个文件最多 64 MiB。",
+  'chat.group_attachment_limit': "每个加密附件最多 64 MiB。",
   'group.federated_qr_queued': "已提交跨服入群请求。通过后，群聊会出现在群聊列表。",
   'chat.open_encrypted_attachment': "打开加密附件",
   'group.federated_invites': "跨服群聊邀请",
@@ -342,7 +342,7 @@ export const zh: Record<string, string> = {
   // Chat encryption
   'chat.settings': '聊天设置',
   'chat.e2e_enabled': '端到端加密已启用',
-  'chat.e2e_desc': '消息使用混合量子安全加密（X25519 + Kyber KEM），只有你和对方可以读取。',
+  'chat.e2e_desc': "私聊消息使用 X25519 加密协商和 Ed25519 签名。请通过可信渠道核对安全号码。",
   'chat.decrypt_failed': '无法解密此消息',
 
   // Password

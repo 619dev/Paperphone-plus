@@ -36,7 +36,7 @@ export default function NotificationToast() {
           onClick={() => {
             dismiss(toast.id)
             if (toast.chatId) {
-              const path = toast.isGroup
+              const path = toast.chatId.startsWith('/federated-chat/') ? toast.chatId : toast.isGroup
                 ? `/chat/${toast.chatId}?group=1`
                 : `/chat/${toast.chatId}`
               navigate(path)

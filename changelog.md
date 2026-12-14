@@ -4,6 +4,17 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## 2.8.2 (2026-12-15)
+
+- 跨服私聊复用普通聊天界面，隐藏底栏和通话按钮，支持引用、批量下载、媒体预览、变声录音、已读回执、输入提示和自动删除。两站须同步升级服务端和客户端。
+- Cross-server chats share the standard conversation screen without tabs or calls. Added replies, batch downloads, inline media, voice effects, receipts, typing indicators and synchronized expiry. Upgrade both servers and clients.
+- 补齐八种语言的界面文案并更新部署说明。Updated all eight locales and deployment instructions.
+
+## 2.8.1 (2026-12-15)
+
+- 跨服好友进入会话列表，支持加密附件、语音和贴纸。非编辑区禁用原生选字。扩展跨服请求超时，增加诊断日志并指定服务容器 DNS。
+- Added federated chat entries, encrypted attachments, voice notes and stickers. Limited text selection to editors. Configured DNS, increased federation timeouts and added request diagnostics.
+
 ## 2.8.0 (2026-12-14)
 
 - Remove obsolete black cover images from permanent storage after checking for shared references.

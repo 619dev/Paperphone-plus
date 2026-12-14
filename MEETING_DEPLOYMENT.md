@@ -1,11 +1,16 @@
 # LiveKit 音视频通话部署
 
-1:1 私聊语音/视频和群会议均使用 LiveKit SFU。每个客户端只向 SFU 发布一路媒体；
+2.8.2 的语音和视频通话仅适用于本服好友和本服群成员。跨服私聊隐藏通话按钮，录音和语音消息通过加密附件传输，不使用 LiveKit。
+
+本服 1:1 私聊语音/视频和群会议均使用 LiveKit SFU。每个客户端只向 SFU 发布一路媒体；
 群会议使用 simulcast/dynacast 和可见画面订阅来支持 100 人房间。
 
 ## 本地开发
 
 ```bash
+test -e .env || cp server/.env.example .env
+# 在根目录 .env 中配置 REDIS_PASS 和下方 LiveKit 参数
+docker compose config --quiet
 docker compose up -d
 ```
 

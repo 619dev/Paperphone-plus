@@ -1,5 +1,11 @@
 # PaperPhonePlus Design System
 
+## 2.8.2 conversation layout
+
+Local and remote private conversations render `Chat`. Keep the tab bar hidden for both routes. Use the standard header, bubble rows, reply menu, batch downloads, zoom viewer and recording controls. Hide the two call actions for a remote contact. Show the full handle in the header and put the safety number in Settings. Display images, video and voice controls as they enter the viewport. Fetch encrypted documents on demand.
+
+Disable native selection and touch callouts on non-editable chrome. Preserve selection in inputs, textareas and editable content. A long press on a message opens the app’s reply menu.
+
 ## 1. Product character
 
 PaperPhonePlus is a private, end-to-end encrypted mobile messenger. Its interface
@@ -280,7 +286,7 @@ Use the regular Contacts and group conversation screens. Locate accounts by `use
 
 Invitations and owner-generated QR codes converge on the hosting server’s admission path. The host maintains one logical roster of at most 2,000 members, including local accounts and scoped remote group identities. The existing group conversation stores one signed Sender Key ciphertext per message. Membership changes advance the epoch. A client publishes per-recipient encrypted key distributions when it next sends. History and key retrieval enforce the member’s admission epoch. LiveKit eligibility uses only local group membership.
 
-New group media is encrypted before upload. The encrypted Sender Key message carries the file key and descriptor. The receiving client downloads the ciphertext from the uploading instance and decrypts in memory. A cross-server private chat supports text. Keep timeline sources managed by the admin dashboard.
+New group media is encrypted before upload. The encrypted Sender Key message carries the file key and descriptor. The receiving client downloads the ciphertext from the uploading instance and decrypts in memory. Cross-server private messages also carry encrypted attachment descriptors. Keep timeline sources managed by the admin dashboard.
 
 ## 2.7.7 timeline navigation and media lifetime
 

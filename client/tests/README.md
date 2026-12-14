@@ -162,7 +162,7 @@ Check that an account with enabled two-factor authentication can reset its passw
 
 ## 2.6.8 shared frontend acceptance
 
-- Open Profile and confirm the footer reads `PaperPhonePlus v2.6.8`. Complete mutual verification and confirm the green Lucide check appears on the contact profile. Open a signed group message and confirm its signature indicator.
+- Open Profile and confirm the footer reads `PaperPhonePlus v2.8.2`. Complete mutual verification and confirm the green Lucide check appears on the contact profile. Open a signed group message and confirm its signature indicator.
 - Open the chat emoji panel. Confirm the toolbar and category tabs use Lucide icons. Select and send an emoji, confirm it appears in Recent, then open the sticker tab and send a sticker.
 - Check that the call speed control, QR scanner, language picker, and proxy controls display Lucide icons.
 
@@ -188,7 +188,7 @@ The automated MySQL suite seeds 1,999 local members and one remote member. It ch
 
 From `client`, run `npm run test:media-cache` and `npm run test:timeline`. The timeline test uses a temporary Chrome profile and loopback server. Set `CHROME_BIN` to the Chrome executable outside the default macOS installation. It checks a 60-post fixture, both back actions, scroll restoration at 1320 px, request counts, IndexedDB fallback and clearing.
 
-On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.7.7`. Open local and federated posts repeatedly, return during a video download, reconnect, and check for white screens or repeated downloads. Test manual refresh and reopening after five minutes. With text appearance enabled, restart the app, confirm no password dialog appears, unlock in Message privacy and verify the configured background lock still applies.
+On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.8.2`. Open local and federated posts repeatedly, return during a video download, reconnect, and check for white screens or repeated downloads. Test manual refresh and reopening after five minutes. With text appearance enabled, restart the app, confirm no password dialog appears, unlock in Message privacy and verify the configured background lock still applies.
 
 ## Server 2.7.9 timeline maintenance acceptance
 
@@ -200,8 +200,14 @@ With federation publishing enabled on the test server, confirm both visibility a
 
 With server federation publishing enabled, open a timeline draft and verify the federation checkbox starts checked. Clear it and publish locally, then open a new draft and verify it starts checked again. With federation publishing disabled, verify the checkbox is hidden and the post stays local.
 
-With text appearance enabled and locked, enter Profile and check the red outline around Message privacy, the reminder copy, the close button and the opt-out checkbox. Close the reminder and re-enter Profile to verify it returns. Check the opt-out and verify it stays hidden after reloading with the same account. An unlocked or disabled text appearance setting should leave the reminder hidden. Verify the footer shows `PaperPhonePlus v2.7.8` and the reminder text is translated in all eight languages.
+With text appearance enabled and locked, enter Profile and check the red outline around Message privacy, the reminder copy, the close button and the opt-out checkbox. Close the reminder and re-enter Profile to verify it returns. Check the opt-out and verify it stays hidden after reloading with the same account. An unlocked or disabled text appearance setting should leave the reminder hidden. Verify the footer shows `PaperPhonePlus v2.8.2` and the reminder text is translated in all eight languages.
 
 ## 2.8.0 video cover acceptance
 
 Run the MySQL timeline maintenance integration test with a black JPEG at an absolute legacy upload URL, a black intro followed by a visible scene, and a completely black video with an existing black JPEG. The first two cases must receive a non-black cover where a usable frame exists. The completely black video must lose its cover reference. Verify that a shared black JPEG remains available until the final reference is cleared, then check its removal from permanent storage. Repeat the admin action and verify no valid cover changes. In both browser composers, select a video with a black intro and verify a later frame is uploaded. A completely black video should display the localized message and publish with no thumbnail. Verify the Profile footer is 2.8.0.
+
+## 2.8.2 cross-server conversations
+
+Run `node tests/federatedChat.test.cjs` from `client` with Chrome or `CHROME_BIN`. The test uses a temporary browser profile, simulated microphone, fixture APIs and the real chat components. Run `npm run test:attachments`, `npm run test:security` and `npm run test:i18n` separately.
+
+On two upgraded instances, accept a remote friend and enter from Chats and Contacts. Verify that only local chats have call buttons, neither conversation has the tab bar, and back navigation returns to the entry screen. Compare safety numbers in Settings. Exchange replies, stickers, voice notes, images, videos and files. Verify inline image preview, zoom, batch saving, read receipts and typing. Use disposable test accounts for expiry testing. Set a timer and verify both peers receive it. Confirm an older event cannot undo a newer setting.

@@ -41,6 +41,13 @@ async function run() {
     if (content.value) assert.throws(() => api.decodeContent(body, 'alice@wrong.example.org'))
   }
   assert.throws(() => api.decodeContent(api.encodeContent({ kind: 'sticker', fileId: '../bad', type: 'static' }), sender))
+  const reply = { id: 'reply-id', senderId: sender, senderName: 'alice', msgType: 'text', preview: 'hello' }
+  const packed = api.packFederatedMessage(encrypted.describe(target), 'image', reply)
+  const decoded = api.unpackFederatedMessage(packed, sender)
+  assert.equal(decoded.msg_type, 'image')
+  assert.deepEqual(JSON.parse(decoded.decrypted).reply, reply)
+  assert.equal(JSON.parse(decoded.decrypted).body, encrypted.describe(target))
+  assert.throws(() => api.unpackFederatedMessage(packed, 'alice@wrong.example.org'))
   const descriptor = api.readGroupAttachment(encrypted.describe(target))
   global.fetch = async (url, options) => {
     assert.equal(url.href, target)

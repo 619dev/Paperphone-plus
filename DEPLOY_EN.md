@@ -6,6 +6,14 @@ Users enter the public **server backend URL** in a native client. The server-pro
 
 Uploads live on the server's persistent volume. Avatars and social/timeline media are permanent; private and group chat attachments default to 14 days via `CHAT_FILE_RETENTION_DAYS`. Existing R2 deployments can still trigger the read-only automatic migration by manually passing `R2_*` variables to the server during an upgrade. Docker Compose no longer preset them; remove them after migration.
 
+## Upgrading both instances to 2.8.2
+
+Back up MySQL, uploads and configuration first. Deploy the 2.8.2 backend on both instances. Startup adds `auto_delete` and `timer_version` to `federated_contacts` and `read_at` to `federated_private_messages`. Preserve existing volumes. Verify the image version before upgrading clients. The `latest` tag may lag behind source changes.
+
+Compose reads `.env` in the repository root. If your configuration lives in `server/.env`, merge the existing secrets first or consistently use `docker compose --env-file server/.env`. Keep existing database passwords. The server container uses `1.1.1.1` and `8.8.8.8` by default. Substitute reachable resolvers on restricted networks. Federated DNS and HTTP timeouts are 10 and 15 seconds respectively. For 502 responses inspect `docker compose logs server` and run `getent ahosts peer.example.org` inside each server container with the actual peer name.
+
+Run `npm --prefix client ci` and `npm --prefix client run build` from the repository root. Bundle `client/dist` in each platform app. Verify `PaperPhonePlus v2.8.2` in Profile. Enable both peers and test image previews, quoted replies, receipts and auto-delete. Status updates travel asynchronously through the queue. Message expiry does not immediately erase stored attachments or downloaded copies.
+
 ## Signed messaging upgrade (current source)
 
 The signed-protocol upgrade was included in 2.6.7. Back up MySQL and upload volumes, stop writes from old servers, then start the updated server to apply `server/src/db/schema.sql`. Coordinate upgrades of every client: older clients cannot parse signed envelopes or send new group messages. Startup checks critical migrations; inspect database permissions/logs if those checks fail.
@@ -21,15 +29,16 @@ Optional Bark: set `BARK_ALLOWED_HOSTS=api.day.app`, adding self-hosted domains 
 You need a Linux host, Docker, Docker Compose, at least 2 GB RAM, and two domains pointed at the host (for example, `api.example.com` and `meeting.example.com`).
 
 ```bash
-git clone <repo-url>
-cd paperphone-plus
-cp server/.env.example server/.env
+git clone https://github.com/619dev/Paperphone-plus.git
+cd Paperphone-plus
+test -e .env || cp server/.env.example .env
 ```
 
-Set at least these values in `server/.env`:
+Set at least these values in `.env`:
 
 ```dotenv
 JWT_SECRET=replace_with_a_long_random_value
+MYSQL_ROOT_PASSWORD=replace_with_a_unique_root_password
 DB_PASS=replace_with_the_database_password
 REDIS_PASS=replace_with_the_redis_password
 ADMIN_PASSWORD=replace_with_the_admin_password
@@ -101,25 +110,17 @@ docker compose logs -f server
 - `/client` code is released through native client builds; do not deploy it to Vercel, Nginx, or a standalone Docker container.
 - If a legacy environment still has a `paperphone-plus-client` container, it can be stopped and removed; it is no longer part of the deployment topology.
 
-## 2.6.6 client update
-
-Shared-client changes add persistent media caching, Timeline scroll restoration and image/video upload progress. Rebuild platform clients with the updated shared source. This change adds no database migration or environment variables. Since 2.7.7 the client tries IndexedDB if Cache Storage cannot persist media. Caches are account-isolated and removable through the existing cache-clear action. Server attachment expiry does not remotely erase already-cached bytes. Validate with `npm --prefix client run test:media-cache` and the client build.
-
-## 2.6.7 account deletion upgrade
+## account deletion upgrade
 
 At startup, the server applies `server/src/db/schema.sql`, sets the default inactivity period to 12 months for existing accounts, and backfills the initial timestamp from registration, last-seen and session activity records. The first cleanup runs at server startup, followed by hourly checks. Back up MySQL before upgrading and confirm that accounts already beyond the default period can be removed.
 
-Successful password sign-in and completed two-factor or recovery-code sign-in restart the countdown. Background token refresh leaves the countdown running. Ship the 2.6.7 shared frontend with platform clients to expose the period picker and password-confirmed immediate deletion under Profile → Account deletion.
+Successful password sign-in and completed two-factor or recovery-code sign-in restart the countdown. Background token refresh leaves the countdown running. Ship the current shared frontend with platform clients to expose the period picker and password-confirmed immediate deletion under Profile → Account deletion.
 
 ### Password recovery with two-factor authentication
 
 The startup patch also adds password reset state to existing users and two-factor enrollments. On updated clients, users with two-factor authentication already enabled can enter their username, a six-digit authenticator code, and a new password on the sign-in screen. Verification is limited to five attempts per account in a 30-minute window. Each authenticator time step can be used for a reset once. A successful reset revokes existing device sessions and returns the user to normal sign-in.
 
-## 2.6.8 shared frontend update
-
-Rebuild and deploy the 2.6.8 shared frontend to ship the Lucide interface icons. This release works with the 2.6.7 server and requires no additional database migration. After deployment, confirm that the Profile footer shows `PaperPhonePlus v2.6.8`.
-
-## 2.7.2 federated timelines
+## federated timelines
 
 - Set `FEDERATION_DOMAIN` to this instance’s public HTTPS hostname, such as `api.example.com`. Leave it empty to disable WebFinger. Set `FEDERATION_PUBLISH_TIMELINE=true` to let authors opt individual new posts into public sharing. Existing posts retain their visibility.
 - Enable remote PaperPhonePlus hostnames under **Federated servers** in the admin dashboard. Each peer needs public HTTPS and IPv4. The client automatically displays enabled sources.
@@ -132,7 +133,7 @@ Administrators can repair missing reciprocal friendship records for every accoun
 
 Set each instance’s own `FEDERATION_DOMAIN` and enable the other instance in both admin dashboards. Each instance needs public HTTPS and IPv4 connectivity to the other. The updated Nginx configuration proxies `/federation/v1/contacts/` and `/federation/v1/groups/`.
 
-Enter the full address, such as `bob1@example.com`, in Contacts to send a friend request. A background queue delivers requests and acceptances over HTTPS and retries failures. Accepted friends can exchange end-to-end encrypted private text. Removing a friend affects the local list. Replaying an old event cannot restore the removed relationship.
+Enter the full address, such as `bob1@example.com`, in Contacts to send a friend request. A background queue delivers requests and acceptances over HTTPS and retries failures. Accepted friends appear in Chats and can exchange encrypted messages, stickers, voice notes, photos, videos and files. Removing a friend affects the local list. Replaying an old event cannot restore the removed relationship.
 
 Group owners can invite accepted remote contacts or generate a federated QR code in the existing group’s information page. Scan or accept on the invitee’s own instance. Once the host admits the account, the group appears in the regular group list. Local and remote members share a roster of up to 2,000 accounts. Membership changes advance the existing Sender Key epoch. Remote users can read messages from their admission onward. Voice and video calls are local.
 
@@ -140,13 +141,9 @@ New group images, videos, voice messages, and files are encrypted with per-attac
 
 Verify WebFinger, event delivery, and group routes over HTTPS on both instances. The attachment server must allow clients to download ciphertext from `/api/files/temporary/`. Back up MySQL before the upgrade. Server startup migrates the group roster and Sender Key schema. Attachments remain subject to the uploading server’s file retention period. [Two-instance acceptance checklist](client/tests/README.md#cross-server-encrypted-group-acceptance)
 
-## 2.7.7 client upgrade
-
-Upgrading from 2.7.2 requires no new database migration or environment variable. From the repository root, run `npm --prefix client ci` and `npm --prefix client run build`. Deploy `client/dist` and rebuild any apps that bundle web assets. Verify that the profile footer reads `PaperPhonePlus v2.7.7`.
-
 Open a video post and return. Check the scroll position and network requests after reconnecting. Media may need to download again if both stores are unavailable or full. Text appearance remains locked at startup until the user unlocks it in Message privacy.
 
-## Server 2.7.9 upgrade and timeline maintenance
+## upgrade and timeline maintenance
 
 Rebuild and deploy the server image using the existing MySQL database, uploads volume and Nginx configuration. The Docker image includes FFmpeg. For a standalone binary, make `ffmpeg` and `ffprobe` available on the service account's `PATH` and give it write access to `UPLOAD_DIR/permanent`.
 
@@ -154,14 +151,6 @@ In **Timeline maintenance**, select **Repair video covers**. The background job 
 
 Both visibility actions require confirmation and apply to existing local posts. With `FEDERATION_PUBLISH_TIMELINE=true`, allowing publication also lets peers read older posts. Disallowing publication removes posts from this server's federation feed. Copies already stored by peers are subject to their own cache policies.
 
-## Client 2.7.8 upgrade
-
-Run `npm --prefix client ci` and `npm --prefix client run build` from the repository root and deploy the updated `client/dist`. Repackage clients that bundle the web assets. The Profile footer shows `PaperPhonePlus v2.7.8` after upgrading.
-
 New posts default to federated visibility when the server enables publishing. Clear the checkbox to post locally. Profile highlights Message privacy when text appearance is enabled and locked. The reminder opt-out is stored locally for the account.
-
-## 2.8.0 server and client upgrade
-
-Rebuild and deploy the server image and shared client. The image includes FFmpeg and FFprobe and uses the existing uploads volume. Verify the Profile footer displays `PaperPhonePlus v2.8.0`.
 
 In **Timeline maintenance**, run **Repair video covers**. A usable frame gets a fresh JPEG URL. If a confirmed black cover cannot be replaced, the job clears the post’s cover reference. Old black cover images in permanent storage are deleted only when no other media or avatar references them. Refresh the timeline after the job completes. Timeline and Moments uploads use the same browser cover picker, which shows a message and omits the cover when it finds no usable frame.
