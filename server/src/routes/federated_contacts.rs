@@ -349,6 +349,7 @@ async fn receive(State(state): State<Arc<AppState>>, Json(notice): Json<Notice>)
     // identity or consent by itself, and fetching never follows redirects.
     let client = peer_client(&notice.origin).await?;
     let Some(event): Option<Event> = peer_json(
+        &notice.origin,
         client
             .post(format!(
                 "https://{}/federation/v1/contacts/proof",
@@ -742,14 +743,13 @@ async fn deliver_batch(state: &AppState, origin: &str) -> Result<(), sqlx::Error
         let Ok(client) = peer_client(&domain).await else {
             continue;
         };
-        let result = client
+        let request = client
             .post(format!("https://{domain}/federation/v1/contacts/notice"))
             .json(&Notice {
                 origin: origin.to_owned(),
                 proof: proof.clone(),
-            })
-            .send()
-            .await;
+            });
+        let result = super::federation::send_peer_request(&domain, request).await;
         if result.is_ok_and(|response| response.status().is_success()) {
             sqlx::query("UPDATE federated_contact_outbox SET delivered = TRUE WHERE proof = ?")
                 .bind(proof)

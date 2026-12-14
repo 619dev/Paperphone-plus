@@ -224,7 +224,7 @@ pub async fn remote_timeline(
     if let Some(before) = cursor.before {
         request = request.query(&[("before", before)]);
     }
-    let mut posts: Vec<TimelinePost> = peer_json(request, 1_048_576)
+    let mut posts: Vec<TimelinePost> = peer_json(&host, request, 1_048_576)
         .await?
         .ok_or(StatusCode::BAD_GATEWAY)?;
     posts.truncate(20);
@@ -278,7 +278,7 @@ pub async fn discover_user(
     let request = client
         .get(format!("https://{host}/.well-known/webfinger"))
         .query(&[("resource", &subject)]);
-    let Some(account): Option<Account> = peer_json(request, 16_384).await? else {
+    let Some(account): Option<Account> = peer_json(host, request, 16_384).await? else {
         return Ok(None);
     };
     if account.subject != subject {
@@ -304,46 +304,88 @@ pub async fn discover_user(
 pub(super) async fn peer_client(host: &str) -> Result<reqwest::Client, StatusCode> {
     // Pin the connection to a validated public IPv4 address and keep HTTPS
     // certificate verification tied to the configured DNS name.
-    let target = tokio::time::timeout(Duration::from_secs(4), tokio::net::lookup_host((host, 443)))
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?
-        .map_err(|_| StatusCode::BAD_GATEWAY)?
-        .find(|addr| matches!(addr.ip(), IpAddr::V4(ip) if public_ipv4(ip)))
-        .ok_or(StatusCode::BAD_GATEWAY)?;
+    let started = std::time::Instant::now();
+    let target = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio::net::lookup_host((host, 443)),
+    )
+    .await
+    .map_err(|_| {
+        tracing::warn!(host, "Federation DNS lookup timed out after 10s");
+        StatusCode::BAD_GATEWAY
+    })?
+    .map_err(|error| {
+        tracing::warn!(host, %error, "Federation DNS lookup failed");
+        StatusCode::BAD_GATEWAY
+    })?
+    .find(|addr| matches!(addr.ip(), IpAddr::V4(ip) if public_ipv4(ip)))
+    .ok_or_else(|| {
+        tracing::warn!(host, "Federation DNS returned no public IPv4 address");
+        StatusCode::BAD_GATEWAY
+    })?;
+    tracing::debug!(host, %target, elapsed_ms = started.elapsed().as_millis(), "Federation DNS resolved");
     reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(15))
         .resolve(host, target)
         .build()
-        .map_err(|_| StatusCode::BAD_GATEWAY)
+        .map_err(|error| {
+            tracing::warn!(host, ?error, "Federation client initialization failed");
+            StatusCode::BAD_GATEWAY
+        })
+}
+
+pub(super) async fn send_peer_request(
+    host: &str,
+    request: reqwest::RequestBuilder,
+) -> Result<reqwest::Response, StatusCode> {
+    let started = std::time::Instant::now();
+    let response = request.send().await.map_err(|error| {
+        // WebFinger URLs contain account names. Keep the underlying TLS/IO cause only.
+        tracing::warn!(host, elapsed_ms = started.elapsed().as_millis(),
+            timeout = error.is_timeout(), error = ?error.without_url(), "Federation request failed");
+        StatusCode::BAD_GATEWAY
+    })?;
+    let status = response.status();
+    let elapsed_ms = started.elapsed().as_millis();
+    if !status.is_success() && status != reqwest::StatusCode::NOT_FOUND {
+        tracing::warn!(host, %status, elapsed_ms, "Federation peer returned an error");
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    tracing::debug!(host, %status, elapsed_ms, "Federation response received");
+    Ok(response)
 }
 
 pub(super) async fn peer_json<D: serde::de::DeserializeOwned>(
+    host: &str,
     request: reqwest::RequestBuilder,
     limit: usize,
 ) -> Result<Option<D>, StatusCode> {
-    let mut response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mut response = send_peer_request(host, request).await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
-    if !response.status().is_success() {
-        return Err(StatusCode::BAD_GATEWAY);
-    }
     let mut payload = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        tracing::warn!(host, error = ?error.without_url(), "Federation body read failed");
+        StatusCode::BAD_GATEWAY
+    })? {
         if payload.len() + chunk.len() > limit {
+            tracing::warn!(host, limit, "Federation response too large");
             return Err(StatusCode::BAD_GATEWAY);
         }
         payload.extend(chunk);
     }
-    serde_json::from_slice(&payload)
-        .map(Some)
-        .map_err(|_| StatusCode::BAD_GATEWAY)
+    serde_json::from_slice(&payload).map(Some).map_err(|error| {
+        tracing::warn!(
+            host,
+            line = error.line(),
+            column = error.column(),
+            "Invalid federation JSON"
+        );
+        StatusCode::BAD_GATEWAY
+    })
 }
 
 fn media_url(host: &str, value: &str) -> Option<String> {
@@ -710,7 +752,9 @@ mod tests {
         tokio::fs::remove_dir_all(&test_uploads).await.unwrap();
 
         sqlx::query("UPDATE users SET last_online_at='2026-12-10 01:02:03' WHERE id='a'")
-            .execute(&db).await.unwrap();
+            .execute(&db)
+            .await
+            .unwrap();
         let (status, directory) = call(
             &app,
             "GET",

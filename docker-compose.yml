@@ -4,6 +4,9 @@ services:
   # ── Backend (Rust) ──────────────────────────────────────────
   server:
     container_name: paperphone-plus-server
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     image: facilisvelox/paperphone-plus-server:latest
     ports:
       - "3000:3000"
