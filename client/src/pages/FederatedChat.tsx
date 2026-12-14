@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, Lock, SendHorizonal } from 'lucide-react'
+import FederatedComposer from '../components/FederatedComposer'
+import GroupAttachment from '../components/GroupAttachment'
+import StickerMedia from '../components/StickerMedia'
+import { decodeContent, federatedPath } from '../utils/federatedChat'
+import { saveAttachmentBlob } from '../utils/saveAttachment'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useLocation } from 'react-router-dom'
+import { ChevronLeft, Lock, X } from 'lucide-react'
 import { get, post } from '../api/http'
 import { onWs } from '../api/socket'
 import {
@@ -25,7 +30,7 @@ interface Message {
   self_header?: string
   ts: number
 }
-interface ReadMessage extends Message { text: string }
+interface ReadMessage extends Message { content: ReturnType<typeof decodeContent> }
 
 export default function FederatedChat() {
   const { domain = '', requestId = '' } = useParams()
@@ -39,8 +44,8 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
   const [identity, setIdentity] = useState<FederatedIdentity>()
   const [safetyNumber, setSafetyNumber] = useState('')
   const [messages, setMessages] = useState<ReadMessage[]>([])
-  const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
+  const [image, setImage] = useState('')
+  const location = useLocation()
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(false)
   const messageList = useRef<HTMLDivElement>(null)
@@ -75,16 +80,22 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
         }
         const page = await get<Message[]>(path + '/messages' + (cursor === undefined ? '' : `?after=${cursor}`))
         const pinned = peer
-        const complete = await Promise.all(page.map(async message => {
+        const complete: ReadMessage[] = await Promise.all(page.map(async message => {
           try {
-            return { ...message, text: await unprotectPresentationText(await decryptSignedMessage(message, { federation: pinned })) }
+            const text = await unprotectPresentationText(await decryptSignedMessage(message, { federation: pinned }))
+            return { ...message, content: decodeContent(text, message.from) }
           } catch (error) {
-            return { ...message, text: securityErrorText(error, 'chat.federated_unavailable') }
+            return { ...message, content: { kind: 'text' as const, text: securityErrorText(error, 'chat.federated_unavailable') } }
           }
         }))
         if (!mounted) return
         if (complete.length) {
-          cursor = complete[complete.length - 1].seq
+          const last = complete[complete.length - 1]
+          cursor = last.seq
+          useStore.getState().setMessages(federatedPath(domain, requestId), [{
+            id: last.id, from: last.from, ts: last.ts, msg_type: last.content.kind, ciphertext: '',
+            decrypted: last.content.kind === 'text' ? last.content.text : undefined,
+          }])
           setMessages(old => [...old, ...complete].slice(-500))
         }
         setConnected(true)
@@ -109,35 +120,34 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
     if (list) list.scrollTop = list.scrollHeight
   }, [messages])
 
-  const send = async (event: FormEvent) => {
-    event.preventDefault()
-    const text = draft.trim()
-    if (!identity || !text || sending || !connected) return
-    setSending(true)
+  const send = async (text: string) => {
+    if (!identity || !connected) throw new Error('Disconnected')
     if (!pending.current || pending.current.draft !== text) pending.current = { id: crypto.randomUUID(), draft: text }
-    try {
-      const current = await get<FederatedIdentity>(path + '/identity')
-      const protectedText = await protectPresentationText(text)
-      const pair = await encryptSignedPair(current.peer.id, current.peer.ik_pub, current.peer.kem_pub, protectedText, 'text', { federation: current })
-      await post(path + '/messages', { id: pending.current.id, ...pair })
-      pending.current = undefined
-      setDraft('')
-      refresh.current()
-    } catch (error) {
-      setError(securityErrorText(error, 'chat.federated_unavailable'))
-    } finally {
-      setSending(false)
-    }
+    const current = await get<FederatedIdentity>(path + '/identity')
+    const protectedText = await protectPresentationText(text)
+    const pair = await encryptSignedPair(current.peer.id, current.peer.ik_pub, current.peer.kem_pub, protectedText, 'text', { federation: current })
+    await post(path + '/messages', { id: pending.current.id, ...pair })
+    pending.current = undefined
+    refresh.current()
+  }
+
+  const renderContent = (content: ReadMessage['content']) => {
+    if (content.kind === 'text') return content.text
+    if (content.kind === 'sticker') return <StickerMedia fileId={content.fileId} type={content.type}
+      width={128} height={128} alt={t('chat.stickers')} />
+    return <GroupAttachment value={content.value} kind={content.kind} view={setImage}
+      label={t('chats.' + content.kind)}
+      save={(blob, name, mime) => void saveAttachmentBlob(blob, name, mime).catch(() => setError(t('chat.download_failed')))} />
   }
 
   return (
     <div className="page" id="chat-page">
       <header className="page-header">
-        <button className="back-btn" onClick={() => navigate('/contacts')} aria-label={t('verify.back')}><ChevronLeft size={20} /></button>
+        <button className="back-btn" onClick={() => navigate(location.state?.from === '/contacts' ? '/contacts' : '/chats')} aria-label={t('verify.back')}><ChevronLeft size={20} /></button>
         <h1 style={{ overflowWrap: 'anywhere' }}>{identity ? `${identity.peer.username}@${domain}` : domain}</h1>
       </header>
       <div style={{ padding: '8px 16px', color: 'var(--text-muted)', fontSize: 12 }}>
-        <Lock size={13} /> {t('chat.federated_text_only')} {t('call.local_friends_only')}
+        <Lock size={13} /> {t('chat.encrypted')} {t('call.local_friends_only')}
         {safetyNumber && <details style={{ marginTop: 6 }}>
           <summary>{t('chat.federated_safety_number')}</summary>
           <span style={{ overflowWrap: 'anywhere' }}>{safetyNumber}</span>
@@ -150,7 +160,7 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
             background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 12,
             padding: '8px 12px', marginBottom: 8, maxWidth: '85%', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
           }}>
-            {message.text}
+            {renderContent(message.content)}
             <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
               {new Date(message.ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
             </div>
@@ -158,13 +168,13 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
         ))}
       </div>
       {error && <p role="alert" style={{ padding: '8px 16px', color: 'var(--danger)' }}>{error}</p>}
-      <form className="chat-input-bar" onSubmit={send}>
-        <textarea className="input" rows={2} maxLength={2048} value={draft} disabled={sending}
-          placeholder={t('chat.placeholder')} onChange={event => setDraft(event.target.value)} />
-        <button type="submit" className="send-btn" disabled={!connected || sending || !draft.trim()} aria-label={t('common.send')}>
-          <SendHorizonal size={18} />
-        </button>
-      </form>
+      <FederatedComposer disabled={!connected || !identity} send={send} home={identity?.local.split('@')[1] || ''} />
+      {image && <button aria-label={t('verify.back')} onClick={() => setImage('')} style={{
+        position: 'fixed', inset: 0, background: '#000d', zIndex: 1000, color: 'white',
+      }}>
+        <X style={{ position: 'absolute', top: '10%', right: 20 }} />
+        <img src={image} alt="" style={{ maxWidth: '100%', maxHeight: '90vh' }} />
+      </button>}
     </div>
   )
 }

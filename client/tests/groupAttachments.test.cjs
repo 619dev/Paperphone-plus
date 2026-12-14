@@ -8,7 +8,7 @@ async function run() {
   global.location = new URL('https://home.example.org')
   const result = await build({
     stdin: {
-      contents: "export * from './src/crypto/groupAttachments'",
+      contents: "export * from './src/crypto/groupAttachments'; export * from './src/utils/federatedChat'",
       resolveDir: path.resolve(__dirname, '..'),
     },
     bundle: true, platform: 'node', format: 'cjs', write: false,
@@ -28,6 +28,19 @@ async function run() {
   assert.equal(ciphertext.byteLength, source.size + 16)
   assert.notEqual(Buffer.from(ciphertext).subarray(0, source.size).toString(), 'private attachment')
   const target = 'https://peer.example.org/api/files/temporary/00000000-0000-4000-8000-000000000001.bin'
+  const sender = 'alice@peer.example.org'
+  assert.equal(api.federatedPath('peer.example.org', 'req'), '/federated-chat/peer.example.org/req')
+  for (const content of [
+    { kind: 'text', text: 'hello 😀' },
+    { kind: 'text', text: 'pp-fed-v1:literal' },
+    { kind: 'sticker', type: 'animated', fileId: 'abc_123-4' },
+    ...['image', 'voice', 'video', 'file'].map(kind => ({ kind, value: encrypted.describe(target) })),
+  ]) {
+    const body = api.encodeContent(content)
+    assert.deepEqual(api.decodeContent(body, sender), content)
+    if (content.value) assert.throws(() => api.decodeContent(body, 'alice@wrong.example.org'))
+  }
+  assert.throws(() => api.decodeContent(api.encodeContent({ kind: 'sticker', fileId: '../bad', type: 'static' }), sender))
   const descriptor = api.readGroupAttachment(encrypted.describe(target))
   global.fetch = async (url, options) => {
     assert.equal(url.href, target)

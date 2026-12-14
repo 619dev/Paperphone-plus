@@ -1,3 +1,4 @@
+import { federatedPath, type FederatedContact } from '../utils/federatedChat'
 import { CachedImage } from '../components/CachedMedia'
 import { securityText } from '../i18n/security'
 import IdentityBadge from '../components/IdentityBadge'
@@ -12,14 +13,6 @@ import { ChevronLeft, Plus, Tag, Users, X, Pencil, Check, UserPlus } from 'lucid
 
 type Tab = 'friends' | 'groups' | 'requests' | 'tags'
 
-interface FederatedContact {
-  id: string
-  domain: string
-  username: string
-  direction: 'incoming' | 'outgoing'
-  status: 'pending' | 'accepted'
-  message?: string
-}
 
 interface Tag {
   id: number
@@ -611,10 +604,10 @@ export default function Contacts() {
                   <div className="list-item" key={contact.id + '@' + contact.domain}>
                     <div className="list-content">
                       <div className="name">{contact.username}@{contact.domain}</div>
-                      <div className="preview">{t('chat.federated_text_only')}</div>
+                      <div className="preview">{t('chat.encrypted')}</div>
                     </div>
                     <button className="btn btn-sm btn-primary" onClick={() => navigate(
-                      `/federated-chat/${encodeURIComponent(contact.domain)}/${encodeURIComponent(contact.id)}`
+                      federatedPath(contact.domain, contact.id), { state: { from: '/contacts' } }
                     )}>{t('contacts.remote_chat')}</button>
                     <button className="btn btn-sm" onClick={() => updateRemoteContact(contact, false)}>{t('common.delete')}</button>
                   </div>

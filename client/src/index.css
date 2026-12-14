@@ -116,6 +116,20 @@
 /* ═══════════════════════════════════════════════════════════════
    Reset & Base
    ═══════════════════════════════════════════════════════════════ */
+/* Keep long presses available to app gestures and native editing controls. */
+body, body * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body :is(input, textarea, [contenteditable]:not([contenteditable="false"])),
+body [contenteditable]:not([contenteditable="false"]) * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 *, *::before, *::after {
   margin: 0; padding: 0; box-sizing: border-box;
 }

@@ -1,3 +1,5 @@
+import { federatedPath, type FederatedContact } from '../utils/federatedChat'
+import { onWs } from '../api/socket'
 import { CachedImage } from '../components/CachedMedia'
 import IdentityBadge from '../components/IdentityBadge'
 import { useEffect, useState } from 'react'
@@ -18,17 +20,34 @@ export default function Chats() {
   const messages = useStore(s => s.messages)
   const unread = useStore(s => s.unread)
   const clearUnread = useStore(s => s.clearUnread)
+  const [remote, setRemote] = useState<FederatedContact[]>([])
   const [search, setSearch] = useState('')
 
   useEffect(() => {
     get<Friend[]>('/api/friends').then(setFriends).catch(() => {})
     get<Group[]>('/api/groups').then(setGroups).catch(() => {})
+    let generation = 0
+    const refresh = async () => {
+      const current = ++generation
+      const contacts = await get<FederatedContact[]>('/api/federated-contacts').catch(() => null)
+      if (contacts && generation === current) setRemote(contacts.filter(c => c.status === 'accepted'))
+    }
+    void refresh()
+    const unsubscribe = onWs('friendship_changed', refresh)
+    return () => { generation++; unsubscribe() }
   }, [])
 
   // Build chat list from friends + groups with last message
   const chatList = [
+    ...remote.map(contact => {
+      const id = federatedPath(contact.domain, contact.id)
+      return {
+        id, remote: true, name: contact.username + '@' + contact.domain, avatar: '', isOnline: false,
+        isGroup: false, lastMsg: messages[id]?.at(-1), unreadCount: unread[id] || 0,
+      }
+    }),
     ...friends.map(f => ({
-      id: f.id,
+      id: f.id, remote: false,
       name: f.nickname || f.username,
       avatar: f.avatar,
       isOnline: f.is_online,
@@ -37,7 +56,7 @@ export default function Chats() {
       unreadCount: unread[f.id] || 0,
     })),
     ...groups.map(g => ({
-      id: g.id,
+      id: g.id, remote: false,
       name: g.name,
       avatar: g.avatar,
       isOnline: false,
@@ -107,7 +126,7 @@ export default function Chats() {
               id={`chat-${chat.id}`}
               onClick={() => {
                 clearUnread(chat.id)
-                navigate(chat.isGroup ? `/chat/${chat.id}?group=1` : `/chat/${chat.id}`)
+                navigate(chat.remote ? chat.id : chat.isGroup ? `/chat/${chat.id}?group=1` : `/chat/${chat.id}`)
               }}
             >
               <div className="avatar" style={{ position: 'relative' }}>
@@ -115,8 +134,8 @@ export default function Chats() {
                 {chat.isOnline && <span className="online-dot" />}
               </div>
               <div className="list-content">
-                <div className="name">{chat.name}{!chat.isGroup && <IdentityBadge id={chat.id} ik={friends.find(f => f.id === chat.id)?.ik_pub} sign={friends.find(f => f.id === chat.id)?.kem_pub} />}</div>
-                <div className="preview">{getPreview(chat.lastMsg)}</div>
+                <div className="name">{chat.name}{!chat.isGroup && !chat.remote && <IdentityBadge id={chat.id} ik={friends.find(f => f.id === chat.id)?.ik_pub} sign={friends.find(f => f.id === chat.id)?.kem_pub} />}</div>
+                <div className="preview">{getPreview(chat.lastMsg) || (chat.remote ? t('contacts.remote_contacts') : '')}</div>
               </div>
               <div className="list-meta">
                 <span className="time">{formatTime(chat.lastMsg?.ts)}</span>

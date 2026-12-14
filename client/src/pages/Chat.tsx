@@ -6,7 +6,8 @@ import { getGroupHistory, getNewGroupMessages } from '../api/groupHistory'
 import { encryptSignedPair, decryptSignedMessage } from '../crypto/authenticatedMessaging'
 import IdentityBadge, { IdentityPrompt } from '../components/IdentityBadge'
 import { useEffect, useRef, useState, useCallback, ReactNode } from 'react'
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { saveAttachmentBlob } from '../utils/saveAttachment'
+import EmojiPicker from '../components/EmojiPicker'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { useI18n } from '../hooks/useI18n'
@@ -18,22 +19,11 @@ import { getKeys } from '../crypto/keystore'
 import { inspectHybridProtocol } from '../crypto/ratchet'
 import { protectPresentationText, unprotectPresentationText } from '../crypto/presentationCrypto'
 import { encryptGroupMessage, decryptGroupMessage, fetchGroupKeys, MissingGroupKey } from '../crypto/signedGroups'
-import { ChevronLeft, ChevronDown, Lock, Settings, Timer, ImageIcon, Film, Plus, Mic, Download, Paperclip, AlertTriangle, Clock, Package as PackageIcon, FileText, File as FileIcon, Image as LucideImage, Music, Video, Check, CheckCheck, Phone, VideoIcon, SendHorizonal, Shield, Sticker, Smile, Hand, Heart, PartyPopper, Cat, Sandwich, Rocket, Lightbulb, Turtle, Rabbit, Volume2, ArrowDown, WifiOff, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronLeft, ChevronDown, Lock, Settings, Timer, ImageIcon, Film, Plus, Mic, Download, Paperclip, AlertTriangle, Clock, Package as PackageIcon, FileText, File as FileIcon, Image as LucideImage, Music, Video, Check, CheckCheck, Phone, VideoIcon, SendHorizonal, Shield, Smile, Turtle, Rabbit, Volume2, ArrowDown, WifiOff, X, ZoomIn, ZoomOut } from 'lucide-react'
 import StickerMedia from '../components/StickerMedia'
 import { decodeMessagePayload, encodeMessagePayload, type ReplyReference } from '../utils/messagePayload'
-import { cacheSticker, cacheStickerPack } from '../utils/stickerCache'
-import { readOfflineData, writeOfflineData } from '../utils/offlineCache'
+import { cacheSticker } from '../utils/stickerCache'
 import { useKeepAwake } from '../hooks/useKeepAwake'
-
-interface AttachmentSaverPlugin {
-  begin(options: { fileName: string; mimeType: string }): Promise<{ id: string }>
-  append(options: { id: string; data: string }): Promise<void>
-  finish(options: { id: string }): Promise<void>
-  abort(options: { id: string }): Promise<void>
-}
-
-const AttachmentSaver = registerPlugin<AttachmentSaverPlugin>('AttachmentSaver')
-const NATIVE_SAVE_CHUNK_SIZE = 512 * 1024
 
 // Auto-delete options (seconds)
 const AUTO_DELETE_OPTIONS = [
@@ -74,21 +64,6 @@ function downloadableMessage(msgType: string, text: string): DownloadableMessage
   return { url: normalizeFileUrl(url), fileName: fileName || `${msgType}.${fallbackExtension}` }
 }
 
-// Emoji data
-const EMOJI_CATEGORIES = [
-  { icon: Smile, label: 'Smileys', emojis: ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','😉','😊','😇','🥰','😍','🤩','😘','😗','☺️','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🫡','🤫','🤔','🫠','🤐','🤨','😐','😑','😶','🫥','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥴','😵','🤯','🥶','🥵','😱','😨','😰','😥','😢','😭','😤','😠','😡','🤬','😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖'] },
-  { icon: Hand, label: 'Gestures', emojis: ['👋','🤚','🖐️','✋','🖖','🫱','🫲','🫳','🫴','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','🫵','👍','👎','✊','👊','🤛','🤜','👏','🙌','🫶','👐','🤲','🤝','🙏','💪','🦵','🦶','👂','🦻','👃','🧠','🦷','🦴','👀','👁️','👅','👄'] },
-  { icon: Heart, label: 'Hearts', emojis: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','❣️','💕','💞','💓','💗','💖','💘','💝','💟','♥️','🫀','💋','💌','💐','🌹','🥀','🌷','🌸','🌺','🌻','🌼','💎','✨','🌟','⭐','🔥','💫','⚡','☀️','🌈'] },
-  { icon: PartyPopper, label: 'Celebrate', emojis: ['🎉','🎊','🎈','🎁','🎀','🎗️','🏆','🏅','🥇','🥈','🥉','⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱','🏓','🏸','🥊','🎿','🏂','🏋️','🤸','⛹️','🤾','🚴','🏊','🤽','🧗','🏄','🎮','🎯','🎲','🎰','🎵','🎶','🎤','🎸','🎹','🎺','🎻','🥁','📷','🎬','🎨'] },
-  { icon: Cat, label: 'Animals', emojis: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐻‍❄️','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐒','🐔','🐧','🐦','🐤','🦄','🐴','🫏','🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪲','🪳','🐢','🐍','🦎','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊'] },
-  { icon: Sandwich, label: 'Food', emojis: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🫑','🌽','🥕','🫒','🧄','🧅','🥔','🍠','🥐','🍞','🥖','🥨','🧀','🥚','🍳','🧈','🥞','🧇','🥓','🥩','🍗','🍖','🌭','🍔','🍟','🍕','🌮','🌯','🫔','🥙','🧆','🥗','🍝','🍜','🍲','🍛','🍣','🍱','🥟','🍤','🍙','🍚','🍘','🍥','🥮','🍢','🧁','🎂','🍰','🍩','🍪','🍫','🍬','🍭','🍮','🍯','🍼','🥤','☕','🍵','🧃','🍶','🍺','🍷','🥂','🍹'] },
-  { icon: Rocket, label: 'Travel', emojis: ['🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🏍️','🛵','🚲','🛴','🛹','🛼','🚁','🛸','🚀','✈️','🛩️','🛰️','🚢','⛵','🛥️','🚤','⛴️','🏠','🏡','🏢','🏬','🏭','🏗️','🗼','🗽','⛪','🕌','🕍','⛩️','🕋','⛲','⛺','🌁','🌃','🌆','🌇','🌉','🌌','🎠','🎡','🎢','🏖️','🏝️','🏰','🗻','🌋'] },
-  { icon: Lightbulb, label: 'Objects', emojis: ['💡','🔦','🕯️','📱','💻','⌨️','🖥️','🖨️','🖱️','🖲️','💾','💿','📀','📷','📹','🎥','📞','☎️','📺','📻','🎙️','⏰','⌚','📡','🔋','🪫','🔌','💰','💸','💳','💎','⚖️','🔧','🪛','🔨','⛏️','🪚','🔩','⚙️','🧲','🔬','🔭','📡','💉','💊','🩹','🩺','🚪','🪞','🛏️','🪑','🚽','🧹','🧺','🧼','📦','📮','📬','📨','📩','📝','📁','📂','📅','📆','📎','📌','📍','✂️','🔒','🔓','🗝️','🔑'] },
-]
-
-const RECENT_EMOJI_KEY = 'pp_recent_emoji'
-const STICKER_PACKS_CACHE_KEY = 'sticker-packs'
-const STICKER_PACK_CACHE_PREFIX = 'sticker-pack:'
 const MAX_VOICE_DURATION_SECONDS = 120
 const MAX_IMAGES_PER_SEND = 20
 
@@ -398,18 +373,6 @@ export default function Chat() {
   const [downloadSelectionMode, setDownloadSelectionMode] = useState(false)
   const [selectedDownloads, setSelectedDownloads] = useState<Map<string, DownloadableMessage>>(new Map())
   const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number } | null>(null)
-  const [emojiTab, setEmojiTab] = useState<'emoji' | 'sticker'>('emoji')
-  const [emojiCat, setEmojiCat] = useState(-1)
-  const [stickerPacks, setStickerPacks] = useState<any[]>(() => readOfflineData(STICKER_PACKS_CACHE_KEY, []))
-  const [currentPack, setCurrentPack] = useState(0)
-  const [stickerCache, setStickerCache] = useState<Record<string, any[]>>(() => {
-    const packs = readOfflineData<any[]>(STICKER_PACKS_CACHE_KEY, [])
-    return Object.fromEntries(packs.map(pack => [
-      pack.name,
-      readOfflineData<any[]>(`${STICKER_PACK_CACHE_PREFIX}${pack.name}`, []),
-    ]).filter(([, stickers]) => stickers.length > 0))
-  })
-  const [loadingStickers, setLoadingStickers] = useState(false)
   // Upload progress
   const [uploadProgress, setUploadProgress] = useState(-1) // -1 = hidden
   const [uploadLabel, setUploadLabel] = useState('')
@@ -625,17 +588,6 @@ export default function Chat() {
       block: 'center',
     })
   }, [])
-
-  // ── Recent emoji helpers ──
-  const getRecentEmojis = (): string[] => {
-    try { return JSON.parse(localStorage.getItem(RECENT_EMOJI_KEY) || '[]') } catch { return [] }
-  }
-  const addRecentEmoji = (em: string) => {
-    let recent = getRecentEmojis().filter(e => e !== em)
-    recent.unshift(em)
-    if (recent.length > 24) recent = recent.slice(0, 24)
-    localStorage.setItem(RECENT_EMOJI_KEY, JSON.stringify(recent))
-  }
 
   // ── Upload helper with progress ──
   const uploadWithProgress = async (file: File, label: string): Promise<{ url: string }> => {
@@ -1102,46 +1054,6 @@ export default function Chat() {
     return opt ? t(opt.key) : t('auto_delete.off')
   }
 
-  // ── Sticker loading ──
-  const loadStickerPacks = useCallback(async () => {
-    if (stickerPacks.length > 0) return
-    try {
-      const data = await get('/api/stickers/packs')
-      const packs = data.packs || []
-      setStickerPacks(packs)
-      writeOfflineData(STICKER_PACKS_CACHE_KEY, packs)
-    } catch {
-      // Keep the persisted list available offline and during server failures.
-    }
-  }, [stickerPacks.length])
-
-  const loadStickerPack = useCallback(async (packName: string) => {
-    if (stickerCache[packName]) return
-    setLoadingStickers(true)
-    try {
-      const data = await get(`/api/stickers/pack/${encodeURIComponent(packName)}`)
-      const stickers = data.stickers || []
-      setStickerCache(prev => ({ ...prev, [packName]: stickers }))
-      writeOfflineData(`${STICKER_PACK_CACHE_PREFIX}${packName}`, stickers)
-      void cacheStickerPack(stickers)
-    } catch {
-      const persisted = readOfflineData<any[]>(`${STICKER_PACK_CACHE_PREFIX}${packName}`, [])
-      setStickerCache(prev => ({ ...prev, [packName]: persisted }))
-    }
-    setLoadingStickers(false)
-  }, [stickerCache])
-
-  useEffect(() => {
-    if (showEmojiPanel && emojiTab === 'sticker') loadStickerPacks()
-  }, [showEmojiPanel, emojiTab])
-
-  useEffect(() => {
-    if (stickerPacks.length > 0 && emojiTab === 'sticker') {
-      const pack = stickerPacks[currentPack]
-      if (pack) loadStickerPack(pack.name)
-    }
-  }, [stickerPacks, currentPack, emojiTab])
-
   const sendSticker = async (sticker: any) => {
     const stickerType = sticker.type || 'static'
     const fileId = sticker.file_id || ''
@@ -1154,7 +1066,6 @@ export default function Chat() {
 
   const insertEmoji = (emoji: string) => {
     setInput(prev => prev + emoji)
-    addRecentEmoji(emoji)
     setShowEmojiPanel(false)
     inputRef.current?.focus()
   }
@@ -1171,57 +1082,10 @@ export default function Chat() {
     if (attachmentSaveRef.current) return
     attachmentSaveRef.current = true
     setSavingAttachmentUrl(url)
-    let nativeSaveId: string | undefined
     try {
       const blob = plain ?? await downloadFileFromServer(url)
-      const fileName = (requestedName || 'attachment').replace(/[\\/:*?"<>|]/g, '_')
-
-      // Android WebView does not reliably honor downloads whose source is a
-      // blob: URL. Stream the authenticated response into a native temporary
-      // file, then open Android's share/save chooser.
-      if (Capacitor.getPlatform() === 'android' && Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AttachmentSaver')) {
-        const started = await AttachmentSaver.begin({
-          fileName,
-          mimeType: fileType || blob.type || 'application/octet-stream',
-        })
-        nativeSaveId = started.id
-        for (let offset = 0; offset < blob.size; offset += NATIVE_SAVE_CHUNK_SIZE) {
-          const bytes = new Uint8Array(await blob.slice(offset, offset + NATIVE_SAVE_CHUNK_SIZE).arrayBuffer())
-          let binary = ''
-          for (let i = 0; i < bytes.length; i += 0x8000) {
-            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-          }
-          await AttachmentSaver.append({ id: nativeSaveId, data: btoa(binary) })
-        }
-        await AttachmentSaver.finish({ id: nativeSaveId })
-        nativeSaveId = undefined
-        return
-      }
-
-      // Browser/PWA path.
-      if (typeof File !== 'undefined' && navigator.share) {
-        const file = new File([blob], fileName, { type: fileType || blob.type || 'application/octet-stream' })
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file], title: fileName })
-            return
-          } catch (error) {
-            if (error instanceof DOMException && error.name === 'AbortError') return
-          }
-        }
-      }
-
-      const objectUrl = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = fileName
-      anchor.style.display = 'none'
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
+      await saveAttachmentBlob(blob, requestedName, fileType)
     } catch (error) {
-      if (nativeSaveId) void AttachmentSaver.abort({ id: nativeSaveId }).catch(() => undefined)
       console.error('[Chat] attachment download failed:', error)
       alert(t('chat.download_failed'))
     } finally {
@@ -1640,97 +1504,7 @@ export default function Chat() {
       )}
       </div>
 
-      {/* ═══ Emoji / Sticker Panel ═══ */}
-      {showEmojiPanel && (
-        <div style={{
-          position: 'relative', flexShrink: 0,
-          background: 'var(--bg-primary)', borderTop: '1px solid var(--border)',
-          display: 'flex', flexDirection: 'column', height: 280, zIndex: 100,
-          animation: 'slide-up .2s ease',
-        }}>
-          <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            {emojiTab === 'emoji' ? (
-              <>
-                <div style={{ display: 'flex', gap: 2, padding: '6px 8px', overflowX: 'auto', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-                  <button aria-label={t('chat.recent_emoji')} aria-pressed={emojiCat === -1} onClick={() => setEmojiCat(-1)} style={{ width: 32, height: 32, border: 'none', borderRadius: 8, background: emojiCat === -1 ? 'var(--accent)' : 'transparent', cursor: 'pointer', fontSize: 16, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: emojiCat === -1 ? '#fff' : 'var(--text-secondary)' }}><Clock size={16} /></button>
-                  {EMOJI_CATEGORIES.map((cat, i) => (
-                    <button key={cat.label} aria-label={cat.label} aria-pressed={emojiCat === i} onClick={() => setEmojiCat(i)} style={{ width: 32, height: 32, border: 'none', borderRadius: 8, background: emojiCat === i ? 'var(--accent)' : 'transparent', cursor: 'pointer', flexShrink: 0, display: 'grid', placeItems: 'center', color: emojiCat === i ? '#fff' : 'var(--text-secondary)' }}><cat.icon size={16} /></button>
-                  ))}
-                </div>
-                <div style={{ flex: 1, overflowY: 'auto', padding: 8, display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 2 }}>
-                  {emojiCat === -1 ? (
-                    getRecentEmojis().length === 0 ? (
-                      <div style={{ width: '100%', textAlign: 'center', color: 'var(--text-muted)', padding: 32, fontSize: 13 }}>{t('chat.no_recent_emoji')}</div>
-                    ) : (
-                      getRecentEmojis().map((em, i) => (
-                        <button key={i} onClick={() => insertEmoji(em)} style={{ width: 36, height: 36, border: 'none', background: 'none', cursor: 'pointer', fontSize: 22, borderRadius: 6 }}>{em}</button>
-                      ))
-                    )
-                  ) : (
-                    EMOJI_CATEGORIES[emojiCat]?.emojis.map((em, i) => (
-                      <button key={i} onClick={() => insertEmoji(em)} style={{ width: 36, height: 36, border: 'none', background: 'none', cursor: 'pointer', fontSize: 22, borderRadius: 6 }}>{em}</button>
-                    ))
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ display: 'flex', gap: 4, padding: '6px 8px', overflowX: 'auto', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-                  {stickerPacks.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: 4 }}>{t('chat.loading_stickers')}</div>}
-                  {stickerPacks.map((pack, i) => (
-                    <button key={pack.name} onClick={() => setCurrentPack(i)} style={{
-                      padding: '4px 10px', border: 'none', borderRadius: 12,
-                      background: currentPack === i ? 'var(--accent)' : 'var(--bg-card)',
-                      color: currentPack === i ? '#fff' : 'var(--text-primary)',
-                      cursor: 'pointer', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0,
-                      fontWeight: currentPack === i ? 600 : 400,
-                    }}>{pack.label}</button>
-                  ))}
-                </div>
-                <div style={{ flex: 1, overflowY: 'auto', padding: 8, display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 4, justifyContent: 'center' }}>
-                  {loadingStickers ? (
-                    <div style={{ width: '100%', textAlign: 'center', color: 'var(--text-muted)', padding: 32, fontSize: 13 }}>{t('common.loading')}</div>
-                  ) : !stickerPacks[currentPack] ? (
-                    <div style={{ width: '100%', textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>{t('chat.no_stickers')}</div>
-                  ) : (() => {
-                    const packName = stickerPacks[currentPack]?.name
-                    const stickers = stickerCache[packName] || []
-                    if (stickers.length === 0) return <div style={{ width: '100%', textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>{t('chat.no_stickers')}</div>
-                    return stickers.map((sticker: any, i: number) => {
-                      const sType = sticker.type || (sticker.is_video ? 'video' : sticker.is_animated ? 'animated' : 'static')
-                      return (
-                        <div key={sticker.file_id || i} onClick={() => sendSticker(sticker)} title={t('chat.stickers')}
-                          style={{ width: 72, height: 72, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, transition: 'background .15s' }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-card)')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                          <StickerMedia fileId={sticker.file_id} fallbackUrl={sticker.url}
-                            type={sType} width={64} height={64} alt={t('chat.stickers')} hoverPlay />
-                        </div>
-                      )
-                    })
-                  })()}
-                </div>
-              </>
-            )}
-          </div>
-          <div style={{ display: 'flex', borderTop: '1px solid var(--border)', background: 'var(--bg-card)' }}>
-            <button onClick={() => setEmojiTab('emoji')} style={{
-              flex: 1, padding: '10px 0', border: 'none',
-              background: emojiTab === 'emoji' ? 'var(--bg-primary)' : 'transparent',
-              cursor: 'pointer', fontSize: 13, fontWeight: emojiTab === 'emoji' ? 600 : 400,
-              color: emojiTab === 'emoji' ? 'var(--accent)' : 'var(--text-primary)',
-              borderBottom: emojiTab === 'emoji' ? '2px solid var(--accent)' : '2px solid transparent',
-            }}><Smile size={14} /> Emoji</button>
-            <button onClick={() => setEmojiTab('sticker')} style={{
-              flex: 1, padding: '10px 0', border: 'none',
-              background: emojiTab === 'sticker' ? 'var(--bg-primary)' : 'transparent',
-              cursor: 'pointer', fontSize: 13, fontWeight: emojiTab === 'sticker' ? 600 : 400,
-              color: emojiTab === 'sticker' ? 'var(--accent)' : 'var(--text-primary)',
-              borderBottom: emojiTab === 'sticker' ? '2px solid var(--accent)' : '2px solid transparent',
-            }}><Sticker size={14} /> {t('chat.stickers')}</button>
-          </div>
-        </div>
-      )}
+      <EmojiPicker showEmojiPanel={showEmojiPanel} onEmoji={insertEmoji} sendSticker={sendSticker} />
 
       {/* ═══ Attachment Panel ═══ */}
       {showAttachPanel && (
