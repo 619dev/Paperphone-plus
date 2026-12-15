@@ -1,5 +1,9 @@
 # PaperPhonePlus Design System
 
+## 2.8.3 cross-server profiles
+
+Open the shared profile from the contact name or the conversation title. Keep the settings gear separate. Display the full federated handle even with an alias. Missing presence means unknown. Keep the messaging action, private alias, verification, safety number and removal controls. Explain the local scope of Moments and omit call actions. Both chat settings and the profile derive the same safety number from the two addresses and key pairs.
+
 ## 2.8.2 conversation layout
 
 Local and remote private conversations render `Chat`. Keep the tab bar hidden for both routes. Use the standard header, bubble rows, reply menu, batch downloads, zoom viewer and recording controls. Hide the two call actions for a remote contact. Show the full handle in the header and put the safety number in Settings. Display images, video and voice controls as they enter the viewport. Fetch encrypted documents on demand.

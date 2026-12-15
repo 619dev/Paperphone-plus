@@ -1,5 +1,5 @@
 import Chat from './Chat'
-import { federatedPath, packFederatedMessage, unpackFederatedMessage } from '../utils/federatedChat'
+import { federatedProfilePath, federatedPath, packFederatedMessage, unpackFederatedMessage } from '../utils/federatedChat'
 import type { ReplyReference } from '../utils/messagePayload'
 import type { ChatMessage } from '../store'
 import { useEffect, useRef, useState } from 'react'
@@ -7,10 +7,10 @@ import { useParams } from 'react-router-dom'
 import { get, post } from '../api/http'
 import { onWs } from '../api/socket'
 import {
-  decryptSignedMessage, encryptSignedPair, pinFederatedIdentity, type FederatedIdentity,
+  decryptSignedMessage, handleFederatedProof, encryptSignedPair, pinFederatedIdentity, type FederatedIdentity,
 } from '../crypto/authenticatedMessaging'
 import { getKeys } from '../crypto/keystore'
-import { deriveSafetyNumber } from '../crypto/safetyNumber'
+import { federatedSafetyNumber } from '../crypto/safetyNumber'
 import { useI18n } from '../hooks/useI18n'
 import { securityErrorText } from '../i18n/security'
 import { useStore } from '../store'
@@ -33,6 +33,8 @@ export interface FederatedSession {
   id: string
   home: string
   name: string
+  profile: string
+  peer?: FederatedIdentity['peer']
   ready: boolean
   error: string
   safetyNumber: string
@@ -110,9 +112,7 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
           await pinFederatedIdentity(loaded)
           const keys = getKeys()
           if (!keys) throw new Error(translate.current('crypto.local_keys'))
-          const localKey = await fingerprintMaterial(loaded.local, keys.ik_pub, keys.sign_pub)
-          const remoteKey = await fingerprintMaterial(loaded.peer.id, loaded.peer.ik_pub, loaded.peer.kem_pub)
-          const number = await deriveSafetyNumber(localKey, remoteKey)
+          const number = await federatedSafetyNumber(loaded, keys)
           if (!mounted) return
           peer = loaded
           setIdentity(loaded)
@@ -129,7 +129,10 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
             ciphertext: '', server_seq: message.seq,
           }
           try {
-            const text = await unprotectPresentationText(await decryptSignedMessage(message, { federation: pinned }))
+            const wire = await decryptSignedMessage(message, { federation: pinned })
+            const proof = await handleFederatedProof({ identity: pinned, path }, message.from, wire)
+            if (proof) return { ...base, msg_type: 'identity_verification', decrypted: proof, signature_valid: true }
+            const text = await unprotectPresentationText(wire)
             return { ...base, ...unpackFederatedMessage(text, message.from), signature_valid: true }
           } catch (error) {
             return { ...base, decrypted: securityErrorText(error, 'chat.federated_unavailable') }
@@ -210,7 +213,9 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
     id, send, messages, safetyNumber, error, autoDelete, isTyping,
     ready: connected,
     home: identity?.local.split('@')[1] || '',
-    name: identity ? identity.peer.username + '@' + domain : domain,
+    profile: federatedProfilePath(domain, requestId),
+    peer: identity?.peer,
+    name: identity?.remark || (identity ? identity.peer.username + '@' + domain : domain),
     setTimer: async seconds => {
       try {
         await post(path + '/signal', { kind: 'timer', seconds })
@@ -223,10 +228,4 @@ function Conversation({ domain, requestId }: { domain: string; requestId: string
       void post(path + '/signal', { kind: 'typing' }).catch(() => {})
     },
   }} />
-}
-
-async function fingerprintMaterial(address: string, identity: string, signingKey: string) {
-  const encoded = new TextEncoder().encode(JSON.stringify(['paperphone-federated-v1', address, identity, signingKey]))
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoded))
-  return btoa(String.fromCharCode(...digest))
 }

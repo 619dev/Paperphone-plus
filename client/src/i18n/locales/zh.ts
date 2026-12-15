@@ -89,12 +89,16 @@ export const zh: Record<string, string> = {
   'chat.group_unencrypted_warning': '群聊未加密，可以添加群机器人，请勿在群聊透露个人隐私信息',
 
   // Contacts
+  'contacts.remote_profile': "查看跨服好友资料",
+  'contacts.remote_presence_unknown': "在线状态未知",
+  'contacts.remote_remark': "备注仅保存在你的服务器，不会发送给对方。",
+  'contacts.remote_moments': "朋友圈仅限本服好友，跨服好友无法互看朋友圈。",
   'contacts.remote_contacts': "跨服好友",
   'contacts.remote_request_queued': "已排队发送好友申请。",
   'contacts.remote_request_pending': "等待对方确认",
   'contacts.remote_remove_confirm': "移除这位跨服联系人？",
   'contacts.remote_chat': "聊天",
-  'chat.federated_upgrade': "双方的客户端和服务器均升级到 2.8.2 后，可同步已读回执、输入提示和自动删除期限。",
+  'chat.federated_upgrade': "双方的客户端和服务器均升级到 2.8.3 后，可同步已读回执、输入提示和自动删除期限。",
   'chat.federated_unavailable': "跨服消息暂不可用。",
   'chat.federated_safety_number': "安全号码",
   'contacts.federated_search_help': "输入本服用户名，或用 bob1@example.com 查询管理员已启用的服务器。",

@@ -24,6 +24,7 @@ pub(super) enum Action {
     Accept,
     Text,
     Signal,
+    Profile,
     GroupInvite,
     GroupAccept,
     GroupCancel,
@@ -82,6 +83,7 @@ pub fn api() -> Router<Arc<AppState>> {
         .route("/{domain}/{id}/accept", post(accept))
         .route("/{domain}/{id}", delete(remove))
         .route("/{domain}/{id}/identity", get(chat_identity))
+        .route("/{domain}/{id}/profile", get(profile).put(save_remark))
         .route("/{domain}/{id}/signal", post(send_signal))
         .route(
             "/{domain}/{id}/messages",
@@ -128,6 +130,14 @@ pub(super) async fn store_event(
     local_id: &str,
     event: &Event,
 ) -> Result<(), StatusCode> {
+    prepare_event(tx, local_id, event).await.map(|_| ())
+}
+
+async fn prepare_event(
+    tx: &mut Transaction<'_, MySql>,
+    local_id: &str,
+    event: &Event,
+) -> Result<String, StatusCode> {
     let mut random = [0u8; 32];
     OsRng.fill_bytes(&mut random);
     let proof = hex::encode(random);
@@ -136,12 +146,22 @@ pub(super) async fn store_event(
             serde_json::from_str::<Signal>(event.message.as_deref().unwrap_or("")),
             Ok(Signal::Typing)
         );
+    // Profile requests are synchronous and must never enter the retry queue.
+    let direct = matches!(event.action, Action::Profile);
+    let lifetime = if direct {
+        60
+    } else if typing {
+        10
+    } else {
+        604_800
+    };
     let payload = serde_json::to_string(event).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    sqlx::query("INSERT INTO federated_contact_outbox (proof, request_id, local_id, peer_domain, payload, expires_at)
-                 VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND)")
-        .bind(proof).bind(event.request_id.to_string()).bind(local_id).bind(&event.destination).bind(payload).bind(if typing { 10 } else { 604_800 })
+    sqlx::query("INSERT INTO federated_contact_outbox (proof, request_id, local_id, peer_domain, payload, delivered, expires_at)
+                 VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND)")
+        .bind(&proof).bind(event.request_id.to_string()).bind(local_id).bind(&event.destination)
+        .bind(payload).bind(direct).bind(lifetime)
         .execute(&mut **tx).await.map_err(database_error)?;
-    Ok(())
+    Ok(proof)
 }
 
 async fn request(
@@ -219,16 +239,16 @@ async fn request(
 }
 
 async fn list(State(state): State<Arc<AppState>>, user: AuthUser) -> ApiResult {
-    let rows: Vec<(String,String,String,String,String,Option<String>)> = sqlx::query_as(
+    let rows: Vec<(String,String,String,String,String,Option<String>,Option<String>)> = sqlx::query_as(
         "SELECT CONVERT(c.peer_domain USING utf8mb4), CONVERT(c.request_id USING utf8mb4),
-                c.peer_username,c.direction,c.status,c.message
+                c.peer_username,c.direction,c.status,c.message,c.remark
          FROM federated_contacts c JOIN federation_timeline_servers s ON s.domain = c.peer_domain AND s.enabled = 1
          WHERE c.local_id = ? AND (c.status = 'accepted' OR
               (c.status = 'pending' AND c.created_at >= UTC_TIMESTAMP() - INTERVAL 7 DAY))
          ORDER BY c.created_at DESC LIMIT 200",
     ).bind(&user.0.id).fetch_all(&state.db).await.map_err(database_error)?;
-    let contacts = rows.into_iter().map(|(domain,id,username,direction,status,message)| {
-        json!({"domain":domain,"id":id,"username":username,"direction":direction,"status":status,"message":message})
+    let contacts = rows.into_iter().map(|(domain,id,username,direction,status,message,remark)| {
+        json!({"domain":domain,"id":id,"username":username,"direction":direction,"status":status,"message":message,"remark":remark})
     }).collect::<Vec<_>>();
     Ok(Json(json!(contacts)))
 }
@@ -385,6 +405,9 @@ async fn receive(State(state): State<Arc<AppState>>, Json(notice): Json<Notice>)
     if event.from.is_nil() || event.to.is_nil() || event.request_id.is_nil() {
         return Err(StatusCode::BAD_REQUEST);
     }
+    if matches!(event.action, Action::Profile) {
+        return share_profile(&state, &notice.origin, &event).await;
+    }
     apply_event(&state, &notice.origin, event).await?;
     Ok(Json(json!({"ok":true})))
 }
@@ -439,6 +462,7 @@ async fn apply_event(state: &AppState, origin: &str, event: Event) -> Result<(),
             .await
             .map_err(database_error)?;
         }
+        Action::Profile => return Err(StatusCode::BAD_REQUEST),
         Action::Signal => {
             let data: Signal = serde_json::from_str(event.message.as_deref().unwrap_or(""))
                 .map_err(|_| StatusCode::BAD_REQUEST)?;
@@ -545,6 +569,110 @@ pub(super) async fn accepted_contact(
     .ok_or(StatusCode::NOT_FOUND)
 }
 
+#[derive(Deserialize)]
+struct Remark {
+    remark: Option<String>,
+}
+
+async fn save_remark(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+    Path((domain, id)): Path<(String, Uuid)>,
+    Json(input): Json<Remark>,
+) -> ApiResult {
+    accepted_contact(&state.db, &user.0.id, &domain, id).await?;
+    let value = input
+        .remark
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if value.is_some_and(|s| s.chars().count() > 128) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    sqlx::query("UPDATE federated_contacts SET remark=? WHERE local_id=? AND peer_domain=? AND request_id=? AND status='accepted'")
+        .bind(value).bind(&user.0.id).bind(domain).bind(id.to_string()).execute(&state.db).await.map_err(database_error)?;
+    Ok(Json(json!({"ok":true})))
+}
+
+// Only answer an origin-verified request for this exact accepted relationship.
+// Do not add presence or profile fields to public WebFinger responses.
+async fn share_profile(state: &AppState, origin: &str, event: &Event) -> ApiResult {
+    let (nickname, avatar, online): (String,Option<String>,i8) = sqlx::query_as(
+        "SELECT u.nickname,u.avatar,u.is_online FROM users u JOIN federated_contacts c ON c.local_id=u.id
+         WHERE c.peer_domain=? AND c.request_id=? AND c.local_id=? AND c.peer_id=? AND c.status='accepted'")
+        .bind(origin).bind(event.request_id.to_string()).bind(event.to.to_string()).bind(event.from.to_string())
+        .fetch_optional(&state.db).await.map_err(database_error)?.ok_or(StatusCode::FORBIDDEN)?;
+    let avatar = avatar.as_deref().and_then(super::federation::export_upload);
+    Ok(Json(
+        json!({"id":event.to,"nickname":nickname,"avatar":avatar,"is_online":online == 1}),
+    ))
+}
+
+#[derive(Deserialize)]
+struct PeerProfile {
+    id: Uuid,
+    nickname: String,
+    avatar: Option<String>,
+    is_online: bool,
+}
+
+async fn profile(
+    State(state): State<Arc<AppState>>,
+    user: AuthUser,
+    Path((domain, id)): Path<(String, Uuid)>,
+) -> ApiResult {
+    let origin = state
+        .federation
+        .domain
+        .clone()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let (peer, _) = accepted_contact(&state.db, &user.0.id, &domain, id).await?;
+    let mut tx = state.db.begin().await.map_err(database_error)?;
+    let username = lock_local_user(&mut tx, &user.0.id).await?;
+    let event = Event {
+        action: Action::Profile,
+        request_id: id,
+        username,
+        from: Uuid::parse_str(&user.0.id).map_err(|_| StatusCode::UNAUTHORIZED)?,
+        to: Uuid::parse_str(&peer).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        destination: domain.clone(),
+        message: None,
+        encrypted: None,
+        group: None,
+    };
+    let proof = prepare_event(&mut tx, &user.0.id, &event).await?;
+    tx.commit().await.map_err(database_error)?;
+    let client = peer_client(&domain).await?;
+    let response = peer_json::<PeerProfile>(
+        &domain,
+        client
+            .post(format!("https://{domain}/federation/v1/contacts/notice"))
+            .json(&Notice {
+                origin,
+                proof: proof.clone(),
+            }),
+        8192,
+    )
+    .await;
+    sqlx::query("DELETE FROM federated_contact_outbox WHERE proof=?")
+        .bind(proof)
+        .execute(&state.db)
+        .await
+        .map_err(database_error)?;
+    let remote = response?.ok_or(StatusCode::NOT_FOUND)?;
+    if remote.id != event.to || remote.nickname.chars().count() > 128 {
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    let avatar = remote
+        .avatar
+        .as_deref()
+        .and_then(super::federation::export_upload)
+        .map(|path| format!("https://{domain}{path}"));
+    Ok(Json(
+        json!({"nickname":remote.nickname,"avatar":avatar,"is_online":remote.is_online}),
+    ))
+}
+
 async fn chat_identity(
     State(state): State<Arc<AppState>>,
     user: AuthUser,
@@ -571,10 +699,10 @@ async fn chat_identity(
         .as_str()
         .filter(|key| !key.is_empty())
         .ok_or(StatusCode::CONFLICT)?;
-    let timer: u32 = sqlx::query_scalar("SELECT auto_delete FROM federated_contacts WHERE local_id=? AND peer_domain=? AND request_id=?")
+    let (timer,remark): (u32,Option<String>) = sqlx::query_as("SELECT auto_delete, remark FROM federated_contacts WHERE local_id=? AND peer_domain=? AND request_id=?")
         .bind(&user.0.id).bind(&domain).bind(id.to_string()).fetch_one(&state.db).await.map_err(database_error)?;
     Ok(Json(
-        json!({"auto_delete":timer,"local":format!("{}@{home}", user.0.id),
+        json!({"auto_delete":timer,"remark":remark,"local":format!("{}@{home}", user.0.id),
                    "peer":{"id":address,"username":username,"ik_pub":ik,"kem_pub":sign}}),
     ))
 }
@@ -1003,6 +1131,16 @@ mod tests {
                 .len(),
             1
         );
+        let profile_event = || Event {
+            action: Action::Profile,
+            ..incoming()
+        };
+        assert_eq!(
+            share_profile(&state, domain, &profile_event())
+                .await
+                .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
         let _ = accept(
             State(state.clone()),
             user(),
@@ -1028,6 +1166,66 @@ mod tests {
         assert_eq!(accepted.request_id, request);
         assert_eq!(accepted.from, local);
         assert_eq!(accepted.to, remote);
+        let _ = save_remark(
+            State(state.clone()),
+            user(),
+            Path((domain.to_owned(), request)),
+            Json(Remark {
+                remark: Some("  private alias ".into()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            list(State(state.clone()), user()).await.unwrap().0[0]["remark"],
+            "private alias"
+        );
+        let shared = share_profile(&state, domain, &profile_event())
+            .await
+            .unwrap()
+            .0;
+        assert!(shared["nickname"].is_string());
+        assert!(shared["is_online"].is_boolean());
+        assert!(shared.get("remark").is_none());
+        assert_eq!(
+            share_profile(&state, "wrong.example.org", &profile_event())
+                .await
+                .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            share_profile(
+                &state,
+                domain,
+                &Event {
+                    from: Uuid::new_v4(),
+                    ..profile_event()
+                }
+            )
+            .await
+            .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
+        let mut tx = db.begin().await.unwrap();
+        let token = prepare_event(
+            &mut tx,
+            &local.to_string(),
+            &Event {
+                action: Action::Profile,
+                destination: domain.to_owned(),
+                ..accepted
+            },
+        )
+        .await
+        .unwrap();
+        let direct: bool =
+            sqlx::query_scalar("SELECT delivered FROM federated_contact_outbox WHERE proof=?")
+                .bind(token)
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap();
+        assert!(direct);
+        tx.rollback().await.unwrap();
         let _ = remove(
             State(state.clone()),
             user(),
@@ -1035,6 +1233,12 @@ mod tests {
         )
         .await
         .unwrap();
+        assert_eq!(
+            share_profile(&state, domain, &profile_event())
+                .await
+                .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
         apply_event(&state, domain, incoming()).await.unwrap();
         assert_eq!(
             list(State(state.clone()), user()).await.unwrap().0,

@@ -110,7 +110,7 @@ pub async fn run_schema(pool: &sqlx::MySqlPool) {
     sqlx::query("SELECT domain, enabled FROM federation_timeline_servers LIMIT 0")
         .execute(pool).await.expect("Federation server directory migration incomplete");
 
-    sqlx::query("SELECT request_id, peer_id, status, auto_delete, timer_version FROM federated_contacts LIMIT 0")
+    sqlx::query("SELECT request_id, peer_id, status, remark, auto_delete, timer_version FROM federated_contacts LIMIT 0")
         .execute(pool).await.expect("Federated contact schema migration incomplete");
     sqlx::query("SELECT proof, request_id, next_attempt FROM federated_contact_outbox LIMIT 0")
         .execute(pool).await.expect("Federated contact outbox migration incomplete");

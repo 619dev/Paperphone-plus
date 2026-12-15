@@ -5,7 +5,9 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.8.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.3-orange)](client/package.json)
+
+**2.8.3** Touchez le nom dans les contacts ou le titre de la conversation pour voir la photo, le pseudonyme, l’adresse complète et la présence. Vous pouvez enregistrer une note, envoyer un message, vérifier l’identité, comparer les numéros de sécurité ou retirer cet ami. Les appels restent locaux. Mettez à jour les deux serveurs et clients vers la version 2.8.3. Votre note reste sur votre serveur et n’est jamais transmise à votre contact. Les Moments sont réservés aux amis du même serveur.
 
 **2.8.2** Les conversations entre serveurs utilisent le même écran que les conversations locales. Vous pouvez citer un message, télécharger plusieurs pièces jointes et envoyer des autocollants, des photos, des vidéos, des messages vocaux et des fichiers. La barre du bas disparaît pendant la conversation. Les appels audio et vidéo restent locaux. Mettez à jour les deux clients et les deux serveurs vers la version 2.8.2 pour les accusés de lecture, les indicateurs de saisie et la synchronisation du délai de suppression. Chaque pièce jointe chiffrée est limitée à 64 Mio.
 

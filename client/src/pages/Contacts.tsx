@@ -1,4 +1,4 @@
-import { federatedPath, type FederatedContact } from '../utils/federatedChat'
+import { federatedProfilePath, federatedPath, type FederatedContact } from '../utils/federatedChat'
 import { CachedImage } from '../components/CachedMedia'
 import { securityText } from '../i18n/security'
 import IdentityBadge from '../components/IdentityBadge'
@@ -602,10 +602,11 @@ export default function Contacts() {
                 <h2 className="section-title">{t('contacts.remote_contacts')}</h2>
                 {acceptedRemote.map(contact => (
                   <div className="list-item" key={contact.id + '@' + contact.domain}>
-                    <div className="list-content">
-                      <div className="name">{contact.username}@{contact.domain}</div>
-                      <div className="preview">{t('chat.encrypted')}</div>
-                    </div>
+                    <button type="button" className="list-content" style={{ textAlign: 'left', background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}
+                      onClick={() => navigate(federatedProfilePath(contact.domain, contact.id))}>
+                      <div className="name">{contact.remark || contact.username + '@' + contact.domain}</div>
+                      <div className="preview">{contact.remark ? contact.username + '@' + contact.domain : t('contacts.remote_profile')}</div>
+                    </button>
                     <button className="btn btn-sm btn-primary" onClick={() => navigate(
                       federatedPath(contact.domain, contact.id), { state: { from: '/contacts' } }
                     )}>{t('contacts.remote_chat')}</button>

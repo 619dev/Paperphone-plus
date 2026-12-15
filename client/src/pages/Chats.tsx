@@ -42,7 +42,7 @@ export default function Chats() {
     ...remote.map(contact => {
       const id = federatedPath(contact.domain, contact.id)
       return {
-        id, remote: true, name: contact.username + '@' + contact.domain, avatar: '', isOnline: false,
+        id, remote: true, name: contact.remark ? contact.remark + ' · ' + contact.username + '@' + contact.domain : contact.username + '@' + contact.domain, avatar: '', isOnline: false,
         isGroup: false, lastMsg: messages[id]?.at(-1), unreadCount: unread[id] || 0,
       }
     }),

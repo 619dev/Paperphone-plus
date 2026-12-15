@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.8.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.8.3-orange)](client/package.json)
+
+**2.8.3** 在联系人列表中点按跨服好友的名字，或在聊天中点按标题，即可查看头像、昵称、完整账号和在线状态，设置备注、发送消息、验证身份、核对安全号码或移除好友。跨服资料页不显示通话按钮。双方服务器和客户端均需更新到 2.8.3。 备注仅保存在你的服务器，不会发送给对方。 朋友圈仅限本服好友，跨服好友无法互看朋友圈。
 
 **2.8.2** 跨服私聊与本服私聊使用同一界面。可引用回复、批量下载、发送贴纸、图片、视频、语音消息和文件。会话内隐藏底部导航，跨服不提供语音或视频通话。 双方的客户端和服务器均升级到 2.8.2 后，可同步已读回执、输入提示和自动删除期限。 每个加密附件最多 64 MiB。
 

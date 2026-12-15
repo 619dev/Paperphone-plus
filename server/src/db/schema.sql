@@ -485,6 +485,7 @@ CREATE TABLE IF NOT EXISTS federated_private_messages (
   FOREIGN KEY (local_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+ALTER TABLE federated_contacts ADD COLUMN remark VARCHAR(128) DEFAULT NULL;
 ALTER TABLE federated_contacts ADD COLUMN auto_delete INT UNSIGNED NOT NULL DEFAULT 0;
 ALTER TABLE federated_contacts ADD COLUMN timer_version BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE federated_private_messages ADD COLUMN read_at DATETIME(3) NULL;

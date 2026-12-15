@@ -16,7 +16,7 @@ async function run() {
   global.__sodium = require('libsodium-wrappers-sumo')
   const mocks = {
     'libsodium-wrappers-sumo': 'export default globalThis.__sodium',
-    '../api/http': 'export const get = async p => p.startsWith("/api/messages/") ? globalThis.__history : globalThis.__people[p.split("/").pop()]',
+    '../api/http': 'export const post = async (path, body) => globalThis.__outbox.push({ path, ...body }); export const get = async p => p.startsWith("/api/messages/") || p.endsWith("/messages") ? globalThis.__history : globalThis.__people[p.split("/").pop()]',
     '../api/socket': 'export const sendWs = m => { globalThis.__outbox.push(m); return true }',
     './keystore': 'export const getKeys = () => globalThis.__keys',
     './browserSecretStore': `export const getBrowserSecret = async (a,n) => globalThis.__secrets.get(a+':'+n) || null;
@@ -156,6 +156,32 @@ async function run() {
   await assert.rejects(api.decryptSignedMessage({ ...remoteMessage, from: 'a@different.example.org' }, { federation: bobFederation }))
   await assert.rejects(api.pinFederatedIdentity({ ...bobFederation, peer: { ...bobFederation.peer, kem_pub: bob.sign.publicKey } }))
   await assert.rejects(api.decryptSignedMessage({ ...remoteMessage, header: undefined }, { federation: bobFederation }))
+  const fromAlice = { identity: aliceFederation, path: '/api/federated-contacts/bob.example.org/req' }
+  const fromBob = { identity: bobFederation, path: '/api/federated-contacts/alice.example.org/req' }
+  __outbox.length = 0
+  use('a', alice)
+  await api.enablePresentationCrypto('buddha', 'shared-federation-password')
+  await api.startIdentityVerification(aliceFederation.peer.id, fromAlice)
+  async function deliver(sender, receiver) {
+    const message = __outbox.shift()
+    assert.equal(message.path, sender.path + '/messages')
+    const envelope = { ...message, from: sender.identity.local, to: receiver.identity.local, msg_type: 'text' }
+    const wire = await api.decryptSignedMessage(envelope, { federation: receiver.identity })
+    return api.handleFederatedProof(receiver, envelope.from, wire)
+  }
+  use('b',bob)
+  await api.enablePresentationCrypto('buddha', 'shared-federation-password')
+  const firstProof = __outbox[0]
+  await deliver(fromAlice, fromBob)
+  use('a',alice)
+  await deliver(fromBob, fromAlice)
+  assert.equal(await api.refreshIdentityTrust(aliceFederation.peer), 'verified')
+  use('b',bob)
+  await deliver(fromAlice, fromBob)
+  assert.equal(await api.refreshIdentityTrust(bobFederation.peer), 'verified')
+  __outbox.push(firstProof)
+  await deliver(fromAlice, fromBob)
+  assert.equal(__outbox.length, 0)
   console.log('PASS: signed round-trip, self history, tampering, wrong password, mutual challenge/receipt, replay, unsigned downgrade, identity replacement, automatic profile/history refresh, cooldown and identity trust invalidation')
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

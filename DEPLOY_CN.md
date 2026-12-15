@@ -6,13 +6,15 @@ PaperPhonePlus 的自托管部署只包含 `server`、MySQL、Redis 和 LiveKit�
 
 上传文件保存在 server 的持久卷中。头像、群头像、朋友圈及时间线媒体永久保存；私聊和群聊附件由 `CHAT_FILE_RETENTION_DAYS` 控制，默认 14 天。旧 R2 实例仍可在升级时手动向 server 传入 `R2_*` 环境变量，以触发只读自动迁移；Docker Compose不再预置这些变量，迁移完成后应删除。
 
-## 2.8.2 双站升级
+## 2.8.3 双站升级
 
-先备份 MySQL、上传卷和配置文件。在两站分别部署 2.8.2 服务端，启动时自动为 `federated_contacts` 添加 `auto_delete` 和 `timer_version`，为 `federated_private_messages` 添加 `read_at`。保留原有数据卷。确认镜像版本后再升级客户端，拉取 `latest` 不保证已包含本次源码更新。
+先备份 MySQL、上传卷和配置文件。在两站分别部署 2.8.3 服务端，启动时自动为 `federated_contacts` 添加 `auto_delete` 和 `timer_version`，为 `federated_private_messages` 添加 `read_at`。保留原有数据卷。确认镜像版本后再升级客户端，拉取 `latest` 不保证已包含本次源码更新。
+
+2.8.3 启动时会为 `federated_contacts` 增加可空的 `remark` 字段。两站都应升级。跨服资料通过现有 HTTPS 通知和回查接口获取，需要两站均确认好友关系。备注仅存于本服。旧版或暂时不可达的分站可能无法返回头像及在线状态。公开的 WebFinger 不发布在线状态。用两个测试账号核对完整地址、安全号码和备注隔离。
 
 Compose 从仓库根目录的 `.env` 读取变量。旧安装若只配置了 `server/.env`，请先合并该文件中的现有密钥，或始终使用 `docker compose --env-file server/.env`。不要重置已有数据库密码。服务容器默认使用 `1.1.1.1` 和 `8.8.8.8`，部署网络无法访问时改为可用的递归 DNS。跨服 DNS 和 HTTP 超时分别为 10 秒和 15 秒。遇到 502，检查 `docker compose logs server`，并在两站容器中分别运行 `getent ahosts 对方域名`。
 
-在仓库根目录运行 `npm --prefix client ci` 和 `npm --prefix client run build`，将 `client/dist` 打包进各平台应用。确认个人信息页底部显示 `PaperPhonePlus v2.8.2`。两站互相启用后，测试图片预览、引用、回执和自动删除。跨服状态经队列异步投递，删除消息不会立即清除单独存储的文件或对方已保存的副本。
+在仓库根目录运行 `npm --prefix client ci` 和 `npm --prefix client run build`，将 `client/dist` 打包进各平台应用。确认个人信息页底部显示 `PaperPhonePlus v2.8.3`。两站互相启用后，测试图片预览、引用、回执和自动删除。跨服状态经队列异步投递，删除消息不会立即清除单独存储的文件或对方已保存的副本。
 
 ## 签名与身份验证升级（当前源码）
 

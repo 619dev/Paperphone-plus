@@ -1331,8 +1331,9 @@ export default function Chat({ remote }: { remote?: FederatedSession }) {
           <h1>{t('chat.batch_download_selected').replace('{count}', String(selectedDownloads.size)).replace('{max}', String(MAX_BATCH_DOWNLOADS))}</h1>
         ) : (
         <h1 style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-          onClick={() => remote ? setShowSettings(true) : isGroup ? navigate(`/group/${id}`) : navigate(`/user/${id}`)}>
-          {chatName}{!remote && !isGroup && id && <IdentityBadge id={id} ik={friend?.ik_pub} sign={friend?.kem_pub} />}
+          onClick={() => remote ? navigate(remote.profile, { state: { fromChat: true } }) : isGroup ? navigate(`/group/${id}`) : navigate(`/user/${id}`)}>
+          {chatName}{remote?.peer && <IdentityBadge id={remote.peer.id} ik={remote.peer.ik_pub} sign={remote.peer.kem_pub} />}
+          {!remote && !isGroup && id && <IdentityBadge id={id} ik={friend?.ik_pub} sign={friend?.kem_pub} />}
           {!isGroup && <span style={{ fontSize: 14, opacity: 0.7 }} title={t('chat.e2e_enabled')}><Lock size={16} /></span>}
           {isGroup && <span style={{ fontSize: 14, opacity: 0.7, color: 'var(--accent)' }} title={t('group.encryption_on')}><Shield size={16} /></span>}
         </h1>

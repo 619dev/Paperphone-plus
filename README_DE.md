@@ -5,7 +5,9 @@ Eine WeChat-ähnliche Ende-zu-Ende-verschlüsselte Instant-Messaging-App mit zus
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.8.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.3-orange)](client/package.json)
+
+**2.8.3** Tippe in den Kontakten auf den Namen oder im Chat auf den Titel. Das Profil zeigt Bild, Spitznamen, vollständige Adresse und Onlinestatus. Du kannst eine Notiz speichern, Nachrichten senden, die Identität prüfen, Sicherheitsnummern vergleichen oder den Kontakt entfernen. Anrufe sind nur lokal verfügbar. Aktualisiere beide Server und Clients auf 2.8.3. Deine Notiz bleibt auf deinem Server und wird nicht an die andere Person gesendet. Momente sind nur für Freunde auf demselben Server sichtbar.
 
 **2.8.2** Serverübergreifende Chats verwenden dieselbe Ansicht wie lokale Chats. Antworten mit Zitat, Sammeldownloads, Sticker, Bilder, Videos, Sprachnachrichten und Dateien sind verfügbar. Die untere Navigation ist ausgeblendet. Sprach- und Videoanrufe bleiben lokal. Für Lesebestätigungen, Tippanzeige und synchronisierte Löschfristen müssen beide Clients und Server auf 2.8.2 aktualisiert werden. Pro verschlüsseltem Anhang sind bis zu 64 MiB möglich.
 

@@ -4,6 +4,12 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+## 2.8.3 (2026-12-15)
+
+- 从联系人或聊天标题进入跨服好友资料页。显示头像、昵称、完整账号及在线状态，支持本服私有备注、身份验证、安全号码、发送消息和移除好友。
+- Added cross-server profiles from Contacts and the chat title, including private aliases, presence, signed identity verification and shared safety numbers. Profile requests check the accepted relationship on both servers.
+- 更新八种语言及部署说明。Both instances add a nullable local remark column at startup.
+
 ## 2.8.2 (2026-12-15)
 
 - 跨服私聊复用普通聊天界面，隐藏底栏和通话按钮，支持引用、批量下载、媒体预览、变声录音、已读回执、输入提示和自动删除。两站须同步升级服务端和客户端。

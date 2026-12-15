@@ -5,7 +5,9 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.8.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.8.3-orange)](client/package.json)
+
+**2.8.3** 연락처에서 다른 서버 친구의 이름이나 채팅 제목을 누르면 프로필 사진, 닉네임, 전체 주소와 접속 상태가 표시됩니다. 메모 편집, 메시지 전송, 신원 확인, 안전 번호 비교, 친구 삭제를 지원합니다. 통화 버튼은 표시되지 않습니다. 양쪽 서버와 앱을 2.8.3으로 업데이트하세요. 메모는 내 서버에만 저장되며 상대방에게 전송되지 않습니다. 모멘트는 같은 서버의 친구끼리만 볼 수 있습니다.
 
 **2.8.2** 다른 서버의 친구와도 같은 채팅 화면에서 인용 답장, 일괄 다운로드, 스티커, 사진, 동영상, 음성 메시지 및 파일 전송을 이용할 수 있습니다. 채팅 중에는 하단 탭이 숨겨집니다. 음성 및 영상 통화는 같은 서버에서만 가능합니다. 읽음 확인, 입력 중 표시 및 자동 삭제 기간 동기화를 사용하려면 양쪽 앱과 서버를 2.8.2로 업데이트하세요. 암호화된 첨부 파일은 각각 최대 64 MiB입니다.
 

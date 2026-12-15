@@ -1,22 +1,32 @@
 import { CachedImage } from '../components/CachedMedia'
 import { getKeys } from '../crypto/keystore'
-import { startIdentityVerification, refreshContactVerification, refreshIdentityTrust, IDENTITY_STATUS_KEYS, type IdentityStatus } from '../crypto/authenticatedMessaging'
+import { type FederatedChannel, type FederatedIdentity, startIdentityVerification, refreshContactVerification, refreshIdentityTrust, IDENTITY_STATUS_KEYS, type IdentityStatus } from '../crypto/authenticatedMessaging'
 import IdentityBadge from '../components/IdentityBadge'
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { onWs } from '../api/socket'
+import { federatedPath } from '../utils/federatedChat'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { get, post, put, del, normalizeFileUrl } from '../api/http'
 import { useStore, refreshFriendIdentityKeys, type Friend } from '../store'
 import { useI18n } from '../hooks/useI18n'
-import { deriveSafetyNumber } from '../crypto/safetyNumber'
+import { deriveSafetyNumber, federatedSafetyNumber } from '../crypto/safetyNumber'
 import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Film, Fingerprint, Lock, MessageCircle, Pencil, Phone, ShieldCheck, Flag, Ban, ArrowLeftRight } from 'lucide-react'
 
 export default function UserProfile() {
-  const { id } = useParams<{ id: string }>()
+  const { id, domain, requestId } = useParams()
+  const account = useStore(s => s.user?.id)
+  return <Profile key={JSON.stringify([account, id, domain, requestId])} id={id || requestId!} domain={domain} />
+}
+
+function Profile({ id, domain }: { id: string; domain?: string }) {
+  const path = domain ? `/api/federated-contacts/${encodeURIComponent(domain)}/${encodeURIComponent(id)}` : ''
+  const [channel, setChannel] = useState<FederatedChannel>()
+  const location = useLocation()
   const { t } = useI18n()
   const navigate = useNavigate()
   const me = useStore(s => s.user)
   const friends = useStore(s => s.friends)
-  const friend = friends.find(f => f.id === id)
+  const friend = domain ? undefined : friends.find(f => f.id === id)
 
   const [user, setUser] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -62,6 +72,7 @@ export default function UserProfile() {
     let refreshAfterUnlock = false
     let latestPeer: any = null
     let statusRevision = 0
+    let profileRevision = 0
     const current = () => active && useStore.getState().user?.id === owner
     setUser(null)
     setLoading(true)
@@ -74,13 +85,30 @@ export default function UserProfile() {
       setVerificationRefreshing(true)
       setVerificationStatus('refreshing')
       try {
-        const peer = await get(`/api/users/${id}`)
-        if (!current()) return
-        latestPeer = { ...peer, id }
-        setUser(peer)
+        let remote: FederatedChannel | undefined
+        if (domain) {
+          const identity = await get<FederatedIdentity>(path + '/identity')
+          if (!current()) return
+          if (!identity.peer.id.endsWith('@' + domain) || !identity.local.startsWith(owner + '@')) throw new Error('Invalid identity')
+          remote = { identity, path }
+          latestPeer = identity.peer
+          setChannel(remote)
+          setRemark(identity.remark || '')
+          setUser({ ...identity.peer, nickname: identity.peer.username })
+          const revision = ++profileRevision
+          void get<{ nickname: string; avatar?: string; is_online: boolean }>(path + '/profile').then(profile => {
+            if (current() && revision === profileRevision) setUser({ ...identity.peer, nickname: profile.nickname || identity.peer.username,
+              avatar: profile.avatar, is_online: profile.is_online })
+          }).catch(() => {}) // A 2.8.2 peer only provides a handle and keys.
+        } else {
+          const peer = await get(`/api/users/${id}`)
+          if (!current()) return
+          latestPeer = { ...peer, id }
+          setUser(peer)
+          refreshFriendIdentityKeys([latestPeer])
+        }
         setLoading(false)
-        refreshFriendIdentityKeys([latestPeer])
-        const status = await refreshContactVerification(latestPeer)
+        const status = await refreshContactVerification(latestPeer, remote)
         if (current()) setVerificationStatus(status)
       } catch {
         if (current()) setVerificationStatus('error')
@@ -102,6 +130,9 @@ export default function UserProfile() {
         if (current() && revision === statusRevision) setVerificationStatus(status)
       }).catch(() => { if (current() && revision === statusRevision) setVerificationStatus('error') })
     }
+    const unsubscribe = domain && onWs('federated_text_received', event => {
+      if (event.domain === domain && event.request_id === id) onPasswordChanged()
+    })
     refreshProfile.current = refresh
     void refresh()
     window.addEventListener('focus', refresh)
@@ -109,6 +140,7 @@ export default function UserProfile() {
     window.addEventListener('paperphone:identity-changed', onTrustChanged)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
+      if (unsubscribe) unsubscribe()
       active = false
       refreshProfile.current = () => {}
       window.removeEventListener('focus', refresh)
@@ -116,10 +148,10 @@ export default function UserProfile() {
       window.removeEventListener('paperphone:identity-changed', onTrustChanged)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [id, me?.id])
+  }, [id, domain, path, me?.id])
 
   useEffect(() => {
-    if (!id) return
+    if (!id || domain) return
     let active = true
     get(`/api/moments/privacy/${id}`).then((data: any) => {
       if (active) { setHideTheir(!!data.hide_their); setHideMine(!!data.hide_mine) }
@@ -133,11 +165,12 @@ export default function UserProfile() {
     const keys = getKeys()
     if (!user?.ik_pub || !keys) return
     let cancelled = false
-    void deriveSafetyNumber(keys.ik_pub, user.ik_pub).then(value => {
+    const number = channel ? federatedSafetyNumber(channel.identity, keys) : deriveSafetyNumber(keys.ik_pub, user.ik_pub)
+    void number.then(value => {
       if (!cancelled) setSafetyNumber(value)
     }).catch(() => { if (!cancelled) setSafetyNumber('—') })
     return () => { cancelled = true }
-  }, [user?.ik_pub, me?.id])
+  }, [user?.ik_pub, me?.id, channel])
 
   const handleCopySafety = () => {
     navigator.clipboard.writeText(safetyNumber).then(() => {
@@ -168,20 +201,30 @@ export default function UserProfile() {
   const saveRemark = async () => {
     const val = remarkInput.trim() || null
     try {
-      await put('/api/friends/remark', { friend_id: id, remark: val })
+      if (domain) await put(path + '/profile', { remark: val })
+      else await put('/api/friends/remark', { friend_id: id, remark: val })
       setRemark(val || '')
       setEditingRemark(false)
+      if (domain) return
       // Refresh friends list
       const f = await get('/api/friends')
       useStore.getState().setFriends(f)
-    } catch {}
+    } catch { alert(t('common.error')) }
   }
 
   const changeFriendship = async () => {
     if (!id || updatingFriendship) return
+    if (domain && !confirm(t('contacts.remote_remove_confirm'))) return
     if (friend && !confirm(t('contacts.remove_friend_confirm'))) return
     setUpdatingFriendship(true)
     try {
+      if (domain) {
+        await del(path)
+        useStore.getState().setMessages(federatedPath(domain, id), [])
+        useStore.getState().clearUnread(federatedPath(domain, id))
+        navigate('/contacts', { replace: true })
+        return
+      }
       if (friend) {
         await del(`/api/friends/${id}`)
         setRemark('')
@@ -210,6 +253,11 @@ export default function UserProfile() {
   if (!user) return <div className="page"><div className="page-header"><button className="back-btn" onClick={() => navigate(-1)}><ChevronLeft size={20} /></button><h1>{t('verify.profile_title')}</h1></div><div className="page-body"><p role="status">{t('verify.profile_error')}</p><button className="btn btn-secondary" onClick={() => refreshProfile.current()}>{t('verify.retry')}</button></div></div>
 
   const displayName = remark || user.nickname
+  const peerId = channel?.identity.peer.id ?? id
+  const openChat = () => {
+    if (domain && location.state?.fromChat) navigate(-1)
+    else navigate(domain ? federatedPath(domain, id) : `/chat/${id}`)
+  }
 
   const REPORT_REASONS = [
     { key: 'report.reason_offensive', value: 'offensive' },
@@ -266,7 +314,7 @@ export default function UserProfile() {
     <div className="page" id="user-profile-page">
       <div className="page-header">
         <button className="back-btn" onClick={() => navigate(-1)}><ChevronLeft size={20} /></button>
-        <h1>{displayName}<IdentityBadge id={id!} ik={user.ik_pub} sign={user.kem_pub} refreshing={verificationRefreshing || verificationStatus === 'error'} /></h1>
+        <h1>{displayName}<IdentityBadge id={peerId} ik={user.ik_pub} sign={user.kem_pub} refreshing={verificationRefreshing || verificationStatus === 'error'} /></h1>
       </div>
       <div className="page-body">
         {/* Profile card */}
@@ -279,28 +327,28 @@ export default function UserProfile() {
           <div className="avatar avatar-lg" style={{ marginBottom: 12 }}>
             {user.avatar ? <CachedImage src={user.avatar} alt="" /> : user.nickname?.[0]?.toUpperCase()}
           </div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>{displayName}<IdentityBadge id={id!} ik={user.ik_pub} sign={user.kem_pub} refreshing={verificationRefreshing || verificationStatus === 'error'} /></div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{displayName}<IdentityBadge id={peerId} ik={user.ik_pub} sign={user.kem_pub} refreshing={verificationRefreshing || verificationStatus === 'error'} /></div>
           {remark && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
               {t('friend.original_name')}: {user.nickname}
             </div>
           )}
-          <div style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 4 }}>@{user.username}</div>
+          <div style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 4 }}>{domain ? user.username + '@' + domain : '@' + user.username}</div>
           <div style={{
             fontSize: 12, padding: '2px 10px', borderRadius: 10,
             background: user.is_online ? 'rgba(76,175,80,0.15)' : 'rgba(158,158,158,0.15)',
             color: user.is_online ? '#4caf50' : '#9e9e9e',
             marginBottom: 16,
           }}>
-            {user.is_online ? '● ' + t('contacts.online') : '○ ' + t('contacts.offline')}
+            {domain && user.is_online == null ? t('contacts.remote_presence_unknown') : user.is_online ? '● ' + t('contacts.online') : '○ ' + t('contacts.offline')}
           </div>
           <div style={{ display: 'flex', gap: 12, width: '100%', maxWidth: 280 }}>
-            <button className="btn btn-primary btn-full" onClick={() => navigate(`/chat/${id}`)}>
+            <button className="btn btn-primary btn-full" onClick={openChat}>
               <MessageCircle size={16} /> {t('chat.send')}
             </button>
-            <button className="btn btn-secondary btn-full" onClick={() => navigate(`/chat/${id}`)}>
+            {!domain && <button className="btn btn-secondary btn-full" onClick={openChat}>
               <Phone size={16} /> {t('call.voice')}
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -308,6 +356,7 @@ export default function UserProfile() {
         <div className="section-title" style={{ padding: '16px 16px 6px' }}>
           <Pencil size={14} /> {t('friend.remark')}
         </div>
+        {domain && <p className="preview" style={{ padding: '0 16px', color: 'var(--text-muted)' }}>{t('contacts.remote_remark')}</p>}
         {editingRemark ? (
           <div style={{ display: 'flex', gap: 8, padding: '0 16px 12px' }}>
             <input
@@ -340,6 +389,7 @@ export default function UserProfile() {
           <Lock size={14} /> {t('friend.privacy')}
         </div>
 
+        {domain ? <div className="settings-item">{t('contacts.remote_moments')}</div> : <>
         <div className="settings-item" onClick={() => handleTogglePrivacy('hide_their', !hideTheir)} style={{ cursor: 'pointer' }}>
           <span className="label">{t('friend.hide_their_moments')}</span>
           <div style={{
@@ -372,13 +422,14 @@ export default function UserProfile() {
           </div>
         </div>
 
+        </>}
         <div style={{ margin: 16, padding: 16, background: 'var(--bg-card)', borderRadius: 12 }}>
           <strong>{t('verify.title')}</strong>
           <p role="status" aria-live="polite" style={{ fontSize: 13, color: verificationStatus === 'verified' ? '#22c55e' : 'var(--text-muted)' }}>{t(IDENTITY_STATUS_KEYS[verificationStatus])}</p>
           <p style={{ fontSize: 13, lineHeight: 1.6 }}>{t('verify.notice')}</p>
           <p style={{ fontSize: 13 }}>{t('verify.instructions')}</p>
           <button className="btn btn-primary" disabled={verificationRefreshing} onClick={async () => {
-            try { await startIdentityVerification(id!); navigate(`/chat/${id}`) }
+            try { await startIdentityVerification(peerId, channel); openChat() }
             catch (error) { alert((error as Error).message) }
           }}>{t('verify.send')}</button>
         </div>
@@ -458,6 +509,7 @@ export default function UserProfile() {
           </div>
         )}
 
+        {!domain && <>
         {/* Latest moments */}
         <div className="section-title" style={{ padding: '16px 16px 6px' }}>
           <Camera size={16} /> {t('friend.latest_moments')}
@@ -511,14 +563,16 @@ export default function UserProfile() {
           ))
         )}
 
-        {id !== me?.id && (
+        </>}
+        {(domain || id !== me?.id) && (
           <div style={{ padding: '8px 16px' }}>
             <button className="btn btn-secondary btn-full" disabled={updatingFriendship} onClick={changeFriendship}>
-              {t(friend ? 'contacts.remove_friend' : 'contacts.add')}
+              {t(domain || friend ? 'contacts.remove_friend' : 'contacts.add')}
             </button>
           </div>
         )}
 
+        {!domain && <>
         {/* Report & Block section */}
         <div className="section-title" style={{ padding: '16px 16px 6px' }}>
           <Flag size={14} /> {t('report.report_user')}
@@ -551,7 +605,7 @@ export default function UserProfile() {
             <Ban size={14} /> {isBlocked ? t('unblock.user') : t('block.user')}
           </span>
         </div>
-
+        </>}
       </div>
     </div>
   )

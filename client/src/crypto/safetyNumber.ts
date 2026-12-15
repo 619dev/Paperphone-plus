@@ -37,3 +37,15 @@ export async function deriveSafetyNumber(leftKey: string, rightKey: string): Pro
   }
   return groups.join(' ')
 }
+
+async function fingerprintMaterial(address: string, identity: string, signingKey: string) {
+  const encoded = new TextEncoder().encode(JSON.stringify(['paperphone-federated-v1', address, identity, signingKey]))
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoded))
+  return btoa(String.fromCharCode(...digest))
+}
+
+export async function federatedSafetyNumber(identity: import('./authenticatedMessaging').FederatedIdentity, keys: { ik_pub: string; sign_pub: string }) {
+  const local = await fingerprintMaterial(identity.local, keys.ik_pub, keys.sign_pub)
+  const peer = await fingerprintMaterial(identity.peer.id, identity.peer.ik_pub, identity.peer.kem_pub)
+  return deriveSafetyNumber(local, peer)
+}

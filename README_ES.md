@@ -5,7 +5,9 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Versión-2.8.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Versión-2.8.3-orange)](client/package.json)
+
+**2.8.3** Toca el nombre en Contactos o el título del chat para ver la foto, el apodo, la dirección completa y el estado de conexión. Puedes guardar una nota, enviar mensajes, verificar la identidad, comparar números de seguridad o eliminar al amigo. Las llamadas solo están disponibles en el mismo servidor. Actualiza ambos servidores y clientes a la versión 2.8.3. La nota se guarda en tu servidor y no se envía a la otra persona. Solo los amigos del mismo servidor pueden ver los Momentos.
 
 **2.8.2** Los chats entre servidores usan la misma pantalla que los locales. Puedes citar mensajes, descargar varios adjuntos y enviar stickers, fotos, vídeos, mensajes de voz y archivos. La barra inferior se oculta en el chat. Las llamadas de voz y vídeo solo funcionan en el mismo servidor. Actualiza ambos clientes y servidores a 2.8.2 para sincronizar las confirmaciones de lectura, el indicador de escritura y el plazo de borrado automático. Cada adjunto cifrado admite hasta 64 MiB.
 

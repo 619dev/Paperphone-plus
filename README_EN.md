@@ -5,7 +5,9 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.8.2-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.3-orange)](client/package.json)
+
+**2.8.3** Tap a remote friend’s name in Contacts or the chat title to see their avatar, nickname, full address and presence. Set a private alias, send messages, verify identity, compare safety numbers or remove the friend. Remote profiles omit calls. Update both servers and clients to 2.8.3. Your note stays on your server and is never sent to the other person. Moments are local. Friends on different servers cannot see each other’s Moments.
 
 **2.8.2** Cross-server and local chats share the same screen. Quote replies, download multiple attachments and send stickers, photos, videos, voice messages and files. The tab bar stays hidden during chats. Voice and video calls are local only. Upgrade both clients and servers to 2.8.2 for read receipts, typing indicators and synchronized auto-delete settings. Each encrypted attachment can be up to 64 MiB.
 

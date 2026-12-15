@@ -1,5 +1,5 @@
 import { securityText, SecurityError } from '../i18n/security'
-import { get } from '../api/http'
+import { get, post } from '../api/http'
 import { sendWs } from '../api/socket'
 import { getKeys } from './keystore'
 import { getBrowserSecret, setBrowserSecret } from './browserSecretStore'
@@ -9,7 +9,7 @@ import { getPresentationSettings, isPresentationUnlocked, encryptIdentityText, d
 
 const DOMAIN = 'PaperPhone-signed-private-v1'
 const PREFIX = 'pps1.'
-interface Trust { ik: string; sign: string; own: string; ownSign: string; nonce: string; received?: string; acknowledged?: boolean }
+interface Trust { ik: string; sign: string; own: string; ownSign: string; nonce: string; received?: string; acknowledged?: boolean; answered?: string[] }
 const account = () => JSON.parse(localStorage.getItem('user') || 'null')?.id as string
 const recordName = (id: string) => `identity-verification-v1:${id}`
 async function readTrust(id: string): Promise<Trust | null> {
@@ -33,7 +33,14 @@ async function checkPeer(id: string, ik: string, sign: string) {
   }
 }
 
+export interface FederatedChannel {
+  identity: FederatedIdentity
+  path: string
+}
+const proofPrefix = 'pp-fed-proof-v1:'
+
 export interface FederatedIdentity {
+  remark?: string | null
   local: string
   peer: { id: string; username: string; ik_pub: string; kem_pub: string }
 }
@@ -132,23 +139,34 @@ export async function decryptSignedMessage(msg: any, options?: { processIdentity
   return text
 }
 
-async function sendProof(id: string, peer: any, state: Trust, ack?: string, ackOnly = false) {
+async function sendProof(id: string, peer: any, state: Trust, ack?: string, ackOnly = false, channel?: FederatedChannel) {
   const keys = getKeys()!
   const safety = await deriveSafetyNumber(keys.ik_pub, peer.ik_pub)
-  const binding = JSON.stringify({ from: account(), to: id, ik: keys.ik_pub, recipient: peer.ik_pub, sign: keys.sign_pub, safety, nonce: ackOnly ? null : state.nonce, ack: ack || null })
+  const binding = JSON.stringify({ from: channel?.identity.local ?? account(), to: id, ik: keys.ik_pub, recipient: peer.ik_pub, sign: keys.sign_pub, safety, nonce: ackOnly ? null : state.nonce, ack: ack || null })
   const protectedText = JSON.stringify({ binding, encrypted: await encryptIdentityText(binding) })
+  if (channel) {
+    const pair = await encryptSignedPair(id, peer.ik_pub, peer.kem_pub, proofPrefix + protectedText, 'text', { federation: channel.identity })
+    await post(channel.path + '/messages', { id: crypto.randomUUID(), ...pair })
+    return
+  }
   const pair = await encryptSignedPair(id, peer.ik_pub, peer.kem_pub, protectedText, 'identity_verification')
   if (!sendWs({ type: 'message', to: id, msg_type: 'identity_verification', client_msg_id: crypto.randomUUID(), ...pair })) throw new SecurityError('crypto.disconnected')
 }
-export async function startIdentityVerification(id: string) {
+export async function startIdentityVerification(id: string, channel?: FederatedChannel) {
   if (!getPresentationSettings().enabled || !isPresentationUnlocked()) throw new Error(securityText('crypto.setup_password') + '\n' + securityText('verify.notice'))
-  const peer = await get(`/api/users/${id}`)
-  const state: Trust = { ik: peer.ik_pub, sign: peer.kem_pub, own: getKeys()!.ik_pub, ownSign: getKeys()!.sign_pub, nonce: crypto.randomUUID() }
+  if (channel) {
+    if (channel.identity.peer.id !== id) throw new SecurityError('crypto.context')
+    await pinFederatedIdentity(channel.identity)
+  }
+  const peer = channel ? channel.identity.peer : await get(`/api/users/${id}`)
+  if (!peer?.ik_pub || !peer.kem_pub) throw new SecurityError('crypto.peer_keys')
+  const previous = channel ? await readTrust(id) : undefined
+  const state: Trust = { answered: previous?.answered, ik: peer.ik_pub, sign: peer.kem_pub, own: getKeys()!.ik_pub, ownSign: getKeys()!.sign_pub, nonce: crypto.randomUUID() }
   // Explicit initiation is the only action that can replace an old pin.
   await saveTrust(id, state)
-  await sendProof(id, peer, state, state.received)
+  await sendProof(id, peer, state, state.received, false, channel)
 }
-async function receiveProof(id: string, peer: any, text: string) {
+async function receiveProof(id: string, peer: any, text: string, channel?: FederatedChannel) {
   let proof: any
   try {
     const envelope = JSON.parse(text)
@@ -156,15 +174,38 @@ async function receiveProof(id: string, peer: any, text: string) {
     proof = JSON.parse(envelope.binding)
   } catch { throw new SecurityError('crypto.password_mismatch') }
   const keys = getKeys()!
-  if (proof.from !== id || proof.to !== account() || proof.ik !== peer.ik_pub || proof.recipient !== keys.ik_pub || proof.sign !== peer.kem_pub || proof.safety !== await deriveSafetyNumber(keys.ik_pub, peer.ik_pub) || (proof.nonce !== null && (typeof proof.nonce !== 'string' || proof.nonce.length !== 36))) throw new SecurityError('crypto.proof_mismatch')
+  if (proof.from !== id || proof.to !== (channel?.identity.local ?? account()) || proof.ik !== peer.ik_pub || proof.recipient !== keys.ik_pub || proof.sign !== peer.kem_pub || proof.safety !== await deriveSafetyNumber(keys.ik_pub, peer.ik_pub) || (proof.nonce !== null && (typeof proof.nonce !== 'string' || proof.nonce.length !== 36))) throw new SecurityError('crypto.proof_mismatch')
   let state = await readTrust(id)
   const previous = JSON.stringify(state)
   if (!state) state = { ik: peer.ik_pub, sign: peer.kem_pub, own: keys.ik_pub, ownSign: keys.sign_pub, nonce: crypto.randomUUID() }
+  // Reopening a federated conversation decrypts the recent history again.
+  // Old challenges must not replace the latest receipt or trigger another send.
+  if (channel && proof.nonce && state.answered?.includes(proof.nonce)) return
   if (proof.ack === state.nonce) state.acknowledged = true
   const needsReply = proof.nonce && state.received !== proof.nonce
   if (proof.nonce) state.received = proof.nonce
+  if (channel && needsReply) {
+    await sendProof(id, peer, state, proof.nonce, proof.ack === state.nonce, channel)
+    state.answered = [...(state.answered ?? []), proof.nonce].slice(-100)
+  }
   if (JSON.stringify(state) !== previous) await saveTrust(id, state)
-  if (needsReply) await sendProof(id, peer, state, proof.nonce, proof.ack === state.nonce)
+  if (!channel && needsReply) await sendProof(id, peer, state, proof.nonce, proof.ack === state.nonce)
+}
+
+// Only call after the signed envelope and both federated addresses have been verified.
+export async function handleFederatedProof(channel: FederatedChannel, from: string, text: string) {
+  if (!text.startsWith(proofPrefix)) return
+  const { peer, local } = channel.identity
+  if (from === local) return securityText('verify.sent')
+  if (from !== peer.id) throw new SecurityError('crypto.context')
+  if (!isPresentationUnlocked()) return securityText('verify.message_locked')
+  const task = proofQueue.then(async () => {
+    await pinFederatedIdentity(channel.identity)
+    await receiveProof(peer.id, peer, text.slice(proofPrefix.length), channel)
+  })
+  proofQueue = task.catch(() => {})
+  await task
+  return securityText('verify.checked')
 }
 
 export type IdentityStatus = 'verified' | 'unverified' | 'pending' | 'locked' | 'changed'
@@ -191,28 +232,31 @@ const refreshJobs = new Map<string, Promise<IdentityStatus>>()
 const lastAutomaticProof = new Map<string, number>()
 /** Profile entry recovers signed receipts already in history, then resumes the
  * existing challenge. Reopening never resets a verified or pending challenge. */
-export function refreshContactVerification(peer: PublishedIdentity): Promise<IdentityStatus> {
+export function refreshContactVerification(peer: PublishedIdentity, channel?: FederatedChannel): Promise<IdentityStatus> {
   const owner = account()
   const jobId = `${owner}:${peer.id}`
   const existing = refreshJobs.get(jobId)
   if (existing) return existing
   const job = (async (): Promise<IdentityStatus> => {
+    if (channel) await pinFederatedIdentity(channel.identity)
     let status = await refreshIdentityTrust(peer)
     if (status === 'changed' || status === 'locked' || (status === 'verified' && !isPresentationUnlocked())) return status
-    const messages = await get(`/api/messages/private/${peer.id}?limit=500`)
+    const messages = await get(channel ? channel.path + '/messages' : `/api/messages/private/${peer.id}?limit=500`)
     if (account() !== owner) throw new SecurityError('crypto.account_changed')
     if (!Array.isArray(messages)) throw new SecurityError('crypto.invalid_history')
     for (const message of [...messages].reverse()) {
-      if (message.from !== peer.id || message.to !== owner || message.msg_type !== 'identity_verification') continue
+      if (message.from !== peer.id || message.to !== (channel?.identity.local ?? owner) || message.msg_type !== (channel ? 'text' : 'identity_verification')) continue
       try {
-        const text = await decryptSignedMessage(message, { processIdentity: false })
+        const wire = await decryptSignedMessage(message, { processIdentity: false, federation: channel?.identity })
+        if (channel && !wire.startsWith(proofPrefix)) continue
+        const text = channel ? wire.slice(proofPrefix.length) : wire
         const binding = JSON.parse(JSON.parse(text).binding)
         const pin = await readTrust(peer.id)
         if (account() !== owner) throw new SecurityError('crypto.account_changed')
         // Replay only a receipt for this challenge, or the newest peer proof
         // still needed locally. Old challenges must not trigger a reply storm.
         if (pin && binding.ack !== pin.nonce && (!binding.nonce || binding.nonce === pin.received)) continue
-        const task = proofQueue.then(() => receiveProof(peer.id, peer, text))
+        const task = proofQueue.then(() => receiveProof(peer.id, peer, text, channel))
         proofQueue = task.catch(() => {})
         await task
         if (binding.nonce && pin?.received !== binding.nonce) lastAutomaticProof.set(jobId, Date.now())
@@ -234,7 +278,7 @@ export function refreshContactVerification(peer: PublishedIdentity): Promise<Ide
       state = { ik: peer.ik_pub!, sign: peer.kem_pub!, own: keys.ik_pub, ownSign: keys.sign_pub, nonce: crypto.randomUUID() }
       await saveTrust(peer.id, state)
     }
-    await sendProof(peer.id, peer, state, state.received)
+    await sendProof(peer.id, peer, state, state.received, false, channel)
     lastAutomaticProof.set(jobId, Date.now())
     return refreshIdentityTrust(peer)
   })().finally(() => { refreshJobs.delete(jobId) })

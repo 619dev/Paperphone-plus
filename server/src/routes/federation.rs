@@ -392,7 +392,7 @@ fn media_url(host: &str, value: &str) -> Option<String> {
     Some(format!("https://{host}{}", permanent_upload(value)?))
 }
 
-fn export_upload(value: &str) -> Option<String> {
+pub(super) fn export_upload(value: &str) -> Option<String> {
     if let Some(path) = permanent_upload(value) {
         return Some(path.to_owned());
     }

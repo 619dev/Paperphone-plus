@@ -14,6 +14,8 @@ async function run() {
         import { createRoot } from 'react-dom/client'
         import { HashRouter, Routes, Route } from 'react-router-dom'
         import Chats from './src/pages/Chats'
+        import Contacts from './src/pages/Contacts'
+        import UserProfile from './src/pages/UserProfile'
         import FederatedChat from './src/pages/FederatedChat'
         import TabBar from './src/components/TabBar'
         import { encryptGroupAttachment } from './src/crypto/groupAttachments'
@@ -32,7 +34,8 @@ async function run() {
             if (url === '/api/federated-contacts') return ['accepted','pending'].map(status => ({
               id: status, username: 'saya', domain: 'peer.example', status,
             }))
-            if (url.endsWith('/identity')) return { local: 'test@home.example', peer: { id: 's@peer.example', username: 'saya' } }
+            if (url.endsWith('/profile')) return { nickname: 'Saya', is_online: true }
+            if (url.endsWith('/identity')) return { local: 'test@home.example', peer: { id: 's@peer.example', username: 'saya', ik_pub:'ik', kem_pub:'sign' } }
             if (url.endsWith('/messages')) return [{id:'first', from:'s@peer.example', ts:Date.now(), seq:1, msg_type:'text', ciphertext:'hello'},
               {id:'img', from:'s@peer.example', ts:Date.now(), seq:2, msg_type:'text', ciphertext:encodeContent({kind:'image',value})}]
             if (url.endsWith('/packs')) return { packs: [{ name: 'pack', label: 'Pack' }] }
@@ -48,6 +51,8 @@ async function run() {
           }
           root.render(<HashRouter><Routes>
             <Route path="/" element={<Chats />} />
+            <Route path="/contacts" element={<Contacts />} />
+            <Route path="/user/federated/:domain/:requestId" element={<UserProfile />} />
             <Route path="/federated-chat/:domain/:requestId" element={<FederatedChat />} />
           </Routes><TabBar /></HashRouter>)
           await wait()
@@ -61,6 +66,20 @@ async function run() {
           if (location.hash !== '#/federated-chat/peer.example/accepted') throw Error('route')
           if (document.querySelector('#main-tabbar, [aria-label="call.voice"], [aria-label="call.video"]')) throw Error('extra chrome')
           if (!document.querySelector('.msg-row .msg-bubble') || !document.querySelector('[title="chat.batch_download"]')) throw Error('shared layout')
+          await click('#chat-page .page-header h1')
+          if (!document.querySelector('#user-profile-page') || document.querySelector('#main-tabbar, .lucide-phone')) throw Error('profile layout')
+          for (const item of ['Saya', 'saya@peer.example', 'contacts.online', 'contacts.remote_moments', 'verify.send', 'safety.title']) {
+            if (!document.body.textContent.includes(item)) throw Error('profile missing ' + item)
+          }
+          await click('.settings-item')
+          const remark = document.querySelector('input[maxlength="128"]')
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(remark, 'Alias')
+          remark.dispatchEvent(new Event('input', {bubbles:true}))
+          await wait()
+          await click('.btn-sm.btn-primary')
+          if (window.savedRemark !== 'Alias' || !document.querySelector('h1').innerText.includes('Alias')) throw Error('private alias')
+          await click('.btn-primary.btn-full')
+          if (location.hash !== '#/federated-chat/peer.example/accepted') throw Error('chat return')
           await click('img.msg-image')
           if (!document.querySelector('.lucide-zoom-in')) throw Error('image viewer')
           await click('button:has(.lucide-x)')
@@ -94,6 +113,12 @@ async function run() {
           await click('[aria-label="common.send"]')
           await wait()
           if (sent.map(item => item.kind).join() !== 'text,sticker,image,video,file,voice' || sent[0].text !== '😀') throw Error(JSON.stringify(sent.map(x => x.kind)) + document.body.innerText)
+          location.hash = '#/contacts'
+          await wait()
+          await click('button.list-content')
+          if (location.hash !== '#/user/federated/peer.example/accepted' || !document.querySelector('#user-profile-page')) throw Error('contact profile')
+          await click('.back-btn')
+          if (location.hash !== '#/contacts') throw Error('contact return')
           return 'PASS'
         }
         test().catch(e => e.stack + document.body.innerText.slice(0,200)).then(report)
@@ -101,7 +126,7 @@ async function run() {
       bundle: true, jsx: 'automatic', outfile: path.join(dir, 'app.js'),
       define: { 'import.meta.env.VITE_API_URL': '""', 'process.env.NODE_ENV': '"production"' },
       plugins: [{ name: 'fixtures', setup(b) {
-        b.onResolve({ filter: /\/(api\/http|store|hooks\/useI18n|api\/socket|components\/IdentityBadge|utils\/stickerCache|contexts\/(Group)?CallContext|crypto\/(keystore|ratchet|authenticatedMessaging|presentationCrypto|signedGroups|safetyNumber)|api\/groupHistory)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
+        b.onResolve({ filter: /\/(http|api\/http|store|hooks\/useI18n|api\/socket|components\/IdentityBadge|utils\/stickerCache|contexts\/(Group)?CallContext|crypto\/(keystore|ratchet|authenticatedMessaging|presentationCrypto|signedGroups|safetyNumber)|api\/groupHistory)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
         b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: `
           export const get = url => window.getData(url), normalizeFileUrl = url => url
           export default () => null
@@ -111,7 +136,13 @@ async function run() {
           export const protectPresentationText = text => text, unprotectPresentationText = text => text
           export const inspectHybridProtocol = () => null, sendWs = () => {throw Error('local transport')}
           export const post = async (url, data) => { if (url.endsWith('/messages')) await window.sendBody(data.body) }
-          export const put=get, downloadFileFromServer=get, getGroupHistory=get, getNewGroupMessages=get
+          export const refreshFriendIdentityKeys = () => {}, IDENTITY_STATUS_KEYS = {}, del = get
+          export const startIdentityVerification = get, refreshContactVerification = async () => 'locked', refreshIdentityTrust = get
+          export const federatedSafetyNumber = async () => '123456', handleFederatedProof = async () => undefined
+          export const put=async (url, data) => {
+            if (url !== '/api/federated-contacts/peer.example/accepted/profile') throw Error('wrong route')
+            window.savedRemark = data.remark
+          }, downloadFileFromServer=get, getGroupHistory=get, getNewGroupMessages=get
           export const encryptGroupMessage=get, decryptGroupMessage=get, fetchGroupKeys=get, MissingGroupKey=Error
           export const cacheSticker = async () => {}
           export const onWs = () => () => {}, cacheStickerPack = async () => {}, cachedStickerObjectUrl = async () => ''
@@ -119,7 +150,7 @@ async function run() {
             if (file.name !== 'encrypted.bin' || file.size <= 16) throw Error('unencrypted')
             return {url:'/api/files/temporary/00000000-0000-4000-8000-000000000001.bin'}
           }
-          const state = { user: { id: 'test' }, friends: [], groups: [], messages: {}, unread: {}, clearUnread() {}, setMessages() {} }
+          const state = { user: { id: 'test' }, friends: [], blockedUsers: [], setFriends() {}, setGroups() {}, groups: [], messages: {}, unread: {}, clearUnread() {}, setMessages() {} }
           export const useStore = select => select(state), useI18n = () => ({ t: k => k })
           useStore.getState = () => state
         ` }))
@@ -155,7 +186,7 @@ async function run() {
       server.close()
       if (browser?.kill()) await new Promise(resolve => browser.once('exit', resolve))
     }
-    console.log('PASS: federated chat list, emoji, sticker, encrypted media, recording and cancellation')
+    console.log('PASS: profile entry, alias, chat return, federated chat list, emoji, sticker, encrypted media, recording and cancellation')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   }

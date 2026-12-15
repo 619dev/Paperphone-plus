@@ -8,7 +8,11 @@ export interface FederatedContact {
   direction: 'incoming' | 'outgoing'
   status: 'pending' | 'accepted'
   message?: string
+  remark?: string | null
 }
+
+export const federatedProfilePath = (domain: string, id: string) =>
+  `/user/federated/${encodeURIComponent(domain)}/${encodeURIComponent(id)}`
 
 export const federatedPath = (domain: string, id: string) =>
   `/federated-chat/${encodeURIComponent(domain)}/${encodeURIComponent(id)}`
