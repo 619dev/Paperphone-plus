@@ -65,7 +65,8 @@ Auf dem Anmeldebildschirm kannst du über „Passwort vergessen?“ mit deinem B
 <img width=30% height=30% src="screenshot/ui17.png" alt="ui17">
 <img width=30% height=30% src="screenshot/ui18.png" alt="ui18">
 <img width=30% height=30% src="screenshot/ui19.png" alt="ui19">
-
+<img width=30% height=30% src="screenshot/ui20.png" alt="ui20">
+<img width=30% height=30% src="screenshot/ui21.png" alt="ui21">
 </details>
 
 ## Funktionen
