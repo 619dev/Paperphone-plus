@@ -5,7 +5,9 @@ Une application de messagerie instantanée chiffrée de bout en bout, style WeCh
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.8.3-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Version-2.8.4-orange)](client/package.json)
+
+**2.8.4** Les appels audio et vidéo et les réunions de groupe sur le serveur local exigent le chiffrement de bout en bout. Mettez à jour les clients et le serveur ensemble. Sans chiffrement, l’appel s’arrête. [LiveKit](MEETING_DEPLOYMENT.md)
 
 **2.8.3** Touchez le nom dans les contacts ou le titre de la conversation pour voir la photo, le pseudonyme, l’adresse complète et la présence. Vous pouvez enregistrer une note, envoyer un message, vérifier l’identité, comparer les numéros de sécurité ou retirer cet ami. Les appels restent locaux. Mettez à jour les deux serveurs et clients vers la version 2.8.3. Votre note reste sur votre serveur et n’est jamais transmise à votre contact. Les Moments sont réservés aux amis du même serveur.
 

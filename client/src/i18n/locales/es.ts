@@ -1,4 +1,8 @@
 export const es: Record<string, string> = {
+  'call.crypto_on': "Cifrado de extremo a extremo",
+  'call.crypto_connecting': "Estableciendo una llamada segura…",
+  'call.crypto_unsupported': "Este dispositivo no admite llamadas cifradas de extremo a extremo. Actualiza la aplicación y el sistema.",
+  'call.crypto_failed': "La llamada segura falló. Actualiza todos los clientes y el servidor y comprueba la conexión y las claves de identidad.",
   'app.name': 'PaperPhonePlus', 'auth.login': 'Iniciar Sesión', 'auth.register': 'Registrarse',
   'auth.forgot_password': "¿Olvidaste tu contraseña?",
   'auth.reset_help': "Introduce tu nombre de usuario, el código de seis dígitos de tu aplicación de autenticación y una contraseña nueva. La recuperación requiere haber activado previamente la autenticación de dos factores.",

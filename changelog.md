@@ -4,6 +4,12 @@ All notable changes and new features are recorded here. Historical entries below
 
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
+
+## 2.8.4 (2026-12-17)
+
+- 本服语音、视频和群会议启用强制端到端媒体加密，新增八种语言的加密状态和失败提示。
+- Require encrypted media in direct calls and meetings. Reject legacy token requests and rotate sender keys as participants change.
+
 ## 2.8.3 (2026-12-15)
 
 - 从联系人或聊天标题进入跨服好友资料页。显示头像、昵称、完整账号及在线状态，支持本服私有备注、身份验证、安全号码、发送消息和移除好友。

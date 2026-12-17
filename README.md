@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.8.3-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/版本-2.8.4-orange)](client/package.json)
+
+**2.8.4** 本服语音、视频通话和群会议强制使用端到端媒体加密。请同步升级客户端和服务端。不支持加密时通话会停止，不会切换到未加密模式。 [LiveKit](MEETING_DEPLOYMENT.md)
 
 **2.8.3** 在联系人列表中点按跨服好友的名字，或在聊天中点按标题，即可查看头像、昵称、完整账号和在线状态，设置备注、发送消息、验证身份、核对安全号码或移除好友。跨服资料页不显示通话按钮。双方服务器和客户端均需更新到 2.8.3。 备注仅保存在你的服务器，不会发送给对方。 朋友圈仅限本服好友，跨服好友无法互看朋友圈。
 

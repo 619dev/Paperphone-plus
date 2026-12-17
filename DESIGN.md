@@ -1,5 +1,12 @@
 # PaperPhonePlus Design System
 
+
+## 2.8.4 encrypted calls
+
+Upgrade the Rust server and every app together. Bundle the complete `client/dist`, including the LiveKit E2EE worker. Use a trusted `wss://` URL in production and replace default credentials. End legacy meetings before rollout. Previously issued tokens remain valid until expiry. Require Web Crypto, Workers and WebRTC encoded transforms. Verify audio, video, a third participant joining and leaving, and reconnects. Old clients and missing workers must fail closed. Media encryption does not hide signaling, meeting controls or membership. Verify identities separately.
+
+Each publisher generates an independent random 32-byte sender key and rotates on LiveKit joins, departures and reconnects. SDK 2.x media-only E2EE keeps the bootstrap channel available. Reliable targeted packets contain signed, individually encrypted envelopes bound to the room, both participant SIDs and a monotonically increasing sender epoch. Receivers subscribe only to encrypted tracks after key validation. The token version gate isolates legacy rooms but cannot attest client behavior. Admission uses the local membership snapshot at token issuance. Removing a database member does not revoke a live SFU session. Key distribution scales quadratically with active participants per roster change.
+
 ## 2.8.3 cross-server profiles
 
 Open the shared profile from the contact name or the conversation title. Keep the settings gear separate. Display the full federated handle even with an alias. Missing presence means unknown. Keep the messaging action, private alias, verification, safety number and removal controls. Explain the local scope of Moments and omit call actions. Both chat settings and the profile derive the same safety number from the two addresses and key pairs.

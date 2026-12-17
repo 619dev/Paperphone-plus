@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Версия-2.8.3-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Версия-2.8.4-orange)](client/package.json)
+
+**2.8.4** Для голосовых и видеозвонков и групповых встреч на одном сервере обязательно сквозное шифрование. Обновите клиенты и сервер одновременно. Если шифрование недоступно, звонок прекращается. [LiveKit](MEETING_DEPLOYMENT.md)
 
 **2.8.3** Нажмите на имя в контактах или заголовок чата, чтобы увидеть аватар, псевдоним, полный адрес и статус друга с другого сервера. Можно добавить заметку, написать сообщение, проверить личность, сверить номера безопасности или удалить друга. Звонки доступны только в пределах одного сервера. Обновите оба сервера и клиента до версии 2.8.3. Заметка хранится на вашем сервере и не отправляется собеседнику. Моменты доступны только друзьям на том же сервере.
 

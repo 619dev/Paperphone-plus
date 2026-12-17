@@ -1,14 +1,14 @@
 {
   "name": "paperphone-plus-client",
   "private": true,
-  "version": "2.8.3",
+  "version": "2.8.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:i18n": "node tests/securityI18n.test.cjs",
-    "test:security": "node tests/authenticatedMessaging.test.cjs && node tests/signedGroups.test.cjs && node tests/sync.test.cjs",
+    "test:security": "node tests/authenticatedMessaging.test.cjs && node tests/signedGroups.test.cjs && node tests/sync.test.cjs && node tests/mediaE2EE.test.cjs",
     "test:attachments": "node tests/attachments.test.cjs && node tests/groupAttachments.test.cjs",
     "test:timeline": "node tests/timeline.test.cjs",
     "test:media-cache": "node tests/mediaCache.test.cjs"

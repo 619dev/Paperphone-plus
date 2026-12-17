@@ -96,8 +96,8 @@ export default function CallOverlay() {
         <div style={{ fontSize: 14, opacity: 0.8 }}>
           {call.callState === 'outgoing' && (t('call.outgoing') || 'Calling...')}
           {call.callState === 'incoming' && (t('call.incoming') || 'Incoming call')}
-          {call.callState === 'connecting' && (t('call.connecting') || 'Connecting...')}
-          {call.callState === 'connected' && formatDuration(call.callDuration)}
+          {call.callState === 'connecting' && t('call.crypto_connecting')}
+          {call.callState === 'connected' && `${formatDuration(call.callDuration)} · 🔒 ${t('call.crypto_on')}`}
           {call.callState === 'error' && (
             <span style={{ color: '#ef4444' }}>{call.callError || 'Call failed'}</span>
           )}

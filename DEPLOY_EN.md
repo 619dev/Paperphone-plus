@@ -6,15 +6,20 @@ Users enter the public **server backend URL** in a native client. The server-pro
 
 Uploads live on the server's persistent volume. Avatars and social/timeline media are permanent; private and group chat attachments default to 14 days via `CHAT_FILE_RETENTION_DAYS`. Existing R2 deployments can still trigger the read-only automatic migration by manually passing `R2_*` variables to the server during an upgrade. Docker Compose no longer preset them; remove them after migration.
 
-## Upgrading both instances to 2.8.3
 
-Back up MySQL, uploads and configuration first. Deploy the 2.8.3 backend on both instances. Startup adds `auto_delete` and `timer_version` to `federated_contacts` and `read_at` to `federated_private_messages`. Preserve existing volumes. Verify the image version before upgrading clients. The `latest` tag may lag behind source changes.
+## 2.8.4 encrypted calls
+
+Upgrade the Rust server and every app together. Bundle the complete `client/dist`, including the LiveKit E2EE worker. Use a trusted `wss://` URL in production and replace default credentials. End legacy meetings before rollout. Previously issued tokens remain valid until expiry. Require Web Crypto, Workers and WebRTC encoded transforms. Verify audio, video, a third participant joining and leaving, and reconnects. Old clients and missing workers must fail closed. Media encryption does not hide signaling, meeting controls or membership. Verify identities separately.
+
+## Upgrading both instances to 2.8.4
+
+Back up MySQL, uploads and configuration first. Deploy the 2.8.4 backend on both instances. Startup adds `auto_delete` and `timer_version` to `federated_contacts` and `read_at` to `federated_private_messages`. Preserve existing volumes. Verify the image version before upgrading clients. The `latest` tag may lag behind source changes.
 
 2.8.3 adds a nullable `remark` column to `federated_contacts` at startup. Keep both instances on the same release. The authenticated profile page uses the existing HTTPS notice and proof routes. Both servers must accept the friendship. Only the local instance stores the alias. An older or unreachable peer may leave the avatar and presence unavailable. WebFinger does not publish presence. Verify the full address, matching safety numbers and private alias on two test accounts.
 
 Compose reads `.env` in the repository root. If your configuration lives in `server/.env`, merge the existing secrets first or consistently use `docker compose --env-file server/.env`. Keep existing database passwords. The server container uses `1.1.1.1` and `8.8.8.8` by default. Substitute reachable resolvers on restricted networks. Federated DNS and HTTP timeouts are 10 and 15 seconds respectively. For 502 responses inspect `docker compose logs server` and run `getent ahosts peer.example.org` inside each server container with the actual peer name.
 
-Run `npm --prefix client ci` and `npm --prefix client run build` from the repository root. Bundle `client/dist` in each platform app. Verify `PaperPhonePlus v2.8.3` in Profile. Enable both peers and test image previews, quoted replies, receipts and auto-delete. Status updates travel asynchronously through the queue. Message expiry does not immediately erase stored attachments or downloaded copies.
+Run `npm --prefix client ci` and `npm --prefix client run build` from the repository root. Bundle `client/dist` in each platform app. Verify `PaperPhonePlus v2.8.4` in Profile. Enable both peers and test image previews, quoted replies, receipts and auto-delete. Status updates travel asynchronously through the queue. Message expiry does not immediately erase stored attachments or downloaded copies.
 
 ## Signed messaging upgrade (current source)
 

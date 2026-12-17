@@ -15,15 +15,32 @@ async function run() {
   global.__history = []
   global.__sodium = require('libsodium-wrappers-sumo')
   const mocks = {
+    'livekit-client': 'export const {Room,RoomEvent,BaseKeyProvider,isE2EESupported} = globalThis.__livekit',
+    'livekit-client/e2ee-worker?worker': 'export default globalThis.Worker',
     'libsodium-wrappers-sumo': 'export default globalThis.__sodium',
-    '../api/http': 'export const post = async (path, body) => globalThis.__outbox.push({ path, ...body }); export const get = async p => p.startsWith("/api/messages/") || p.endsWith("/messages") ? globalThis.__history : globalThis.__people[p.split("/").pop()]',
+    '../api/http': 'export const post = async (path, body) => path.startsWith("/api/calls/") ? globalThis.__token : globalThis.__outbox.push({ path, ...body }); export const get = async p => p.startsWith("/api/messages/") || p.endsWith("/messages") ? globalThis.__history : globalThis.__people[p.split("/").pop()]',
     '../api/socket': 'export const sendWs = m => { globalThis.__outbox.push(m); return true }',
     './keystore': 'export const getKeys = () => globalThis.__keys',
     './browserSecretStore': `export const getBrowserSecret = async (a,n) => globalThis.__secrets.get(a+':'+n) || null;
       export const setBrowserSecret = async (a,n,v) => {globalThis.__secrets.set(a+':'+n,v)};
       export const deleteBrowserSecret = async (a,n) => {globalThis.__secrets.delete(a+':'+n)}`,
   }
-  const result = await build({ stdin: { contents: `export * from './src/crypto/authenticatedMessaging'; export * from './src/crypto/ratchet'; export * from './src/crypto/presentationCrypto'`, resolveDir: path.resolve(__dirname, '..') }, bundle: true, platform: 'node', format: 'cjs', write: false, external: ['crystals-kyber-js'], plugins: [{ name: 'test-adapters', setup(b) {
+  global.Worker = class extends EventTarget { terminate() {} }
+  global.__livekit = { ...require('livekit-client'), Room: class extends require('node:events').EventEmitter {
+    constructor(options) {
+      super()
+      this.options = options
+      this.name = 'test'
+      this.remoteParticipants = new Map()
+      this.localParticipant = { ...global.__participant, publishData: async (bytes, opts) => { this.packet = { bytes, opts } } }
+    }
+    async setE2EEEnabled(on) { this.localParticipant.isE2EEEnabled = this.isE2EEEnabled = on }
+    async connect(url, token, options) {
+      assert.equal(options.autoSubscribe, false)
+      assert.equal(this.isE2EEEnabled, true)
+    }
+  }, isE2EESupported: () => true }
+  const result = await build({ stdin: { contents: `export * from './src/crypto/callMedia'; export * from './src/crypto/authenticatedMessaging'; export * from './src/crypto/ratchet'; export * from './src/crypto/presentationCrypto'`, resolveDir: path.resolve(__dirname, '..') }, bundle: true, platform: 'node', format: 'cjs', write: false, external: ['crystals-kyber-js'], plugins: [{ name: 'test-adapters', setup(b) {
     b.onResolve({ filter: /.*/ }, a => mocks[a.path] ? { path: a.path, namespace: 'mock' } : undefined)
     b.onLoad({ filter: /.*/, namespace: 'mock' }, a => ({ contents: mocks[a.path], loader: 'js' }))
   } }] })
@@ -40,6 +57,41 @@ async function run() {
   }
   __people.a = { ik_pub: alice.publicKey, kem_pub: alice.sign.publicKey }
   __people.b = { ik_pub: bob.publicKey, kem_pub: bob.sign.publicKey }
+  use('a', alice)
+  // Two real signing identities with mocked LiveKit signaling and token issuance.
+  const a = { identity: 'a', sid: 'sid-a', trackPublications: new Map() }
+  const b = { identity: 'b', sid: 'sid-b', trackPublications: new Map() }
+  const { RoomEvent } = __livekit
+  const request = { peer_id: 'b', call_id: 'dc_test' }
+  global.__token = { room: 'test', url: 'wss://test.invalid', peers: ['b'] }
+  await assert.rejects(api.secureCall(request, assert.fail))
+  global.__participant = a
+  __token.media_e2ee = 1
+  const caller = await api.secureCall(request, assert.fail)
+  caller.room.remoteParticipants.set('b', b)
+  await caller.connect()
+  const { bytes, opts } = caller.room.packet
+  assert.deepEqual(opts.destinationIdentities, ['b'])
+  assert.deepEqual(Object.keys(JSON.parse(new TextDecoder().decode(bytes))).sort(), ['ciphertext','header'])
+  use('b', bob)
+  global.__participant = b
+  __token.peers = ['a']
+  let blocked = false
+  let subscribed = false
+  a.trackPublications.set('audio', { isEncrypted: true, setSubscribed(value) { subscribed = value } })
+  const callee = await api.secureCall({ ...request, peer_id: 'a' }, () => { blocked = true })
+  callee.room.remoteParticipants.set('a', a)
+  await callee.connect()
+  assert.equal(subscribed, false)
+  callee.room.emit(RoomEvent.DataReceived, bytes, a, undefined, opts.topic)
+  for (let n = 0; n < 100 && !subscribed; n++) await new Promise(r => setTimeout(r, 5))
+  assert.equal(subscribed, true)
+  assert.equal(blocked, false)
+  callee.room.emit(RoomEvent.TrackPublished, { isEncrypted: false }, a)
+  assert.equal(blocked, true)
+  caller.room.emit(RoomEvent.Disconnected)
+  callee.room.emit(RoomEvent.Disconnected)
+  console.log('PASS: legacy token rejection, signed media key delivery, gated subscription and plaintext refusal')
   use('a', alice)
   const pair = await api.encryptSignedPair('b', bob.publicKey, bob.sign.publicKey, 'hello', 'text')
   const message = { from: 'a', to: 'b', msg_type: 'text', ...pair }

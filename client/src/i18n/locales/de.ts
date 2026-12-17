@@ -1,4 +1,8 @@
 export const de: Record<string, string> = {
+  'call.crypto_on': "Ende-zu-Ende verschlüsselt",
+  'call.crypto_connecting': "Anruf wird verschlüsselt…",
+  'call.crypto_unsupported': "Dieses Gerät unterstützt keine Ende-zu-Ende-Verschlüsselung für Anrufe. App und System aktualisieren.",
+  'call.crypto_failed': "Sicherer Anruf fehlgeschlagen. Alle Clients und den Server aktualisieren, Verbindung und Identitätsschlüssel prüfen.",
   'app.name': 'PaperPhonePlus', 'auth.login': 'Anmelden', 'auth.register': 'Registrieren',
   'auth.forgot_password': "Passwort vergessen?",
   'auth.reset_help': "Gib deinen Benutzernamen, den sechsstelligen Code aus deiner Authenticator-App und ein neues Passwort ein. Die Wiederherstellung setzt voraus, dass die Zwei-Faktor-Authentifizierung bereits aktiviert war.",

@@ -12,16 +12,33 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/meeting-token", post(create_meeting_token))
 }
 
+// Version negotiation only. Clients must independently enforce encrypted tracks.
+fn require_media_e2ee(
+    version: u8,
+) -> Result<(), (axum::http::StatusCode, Json<serde_json::Value>)> {
+    if version != 1 {
+        return Err((
+            axum::http::StatusCode::UPGRADE_REQUIRED,
+            Json(serde_json::json!({"error": "Media E2EE required"})),
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct DirectTokenRequest {
     peer_id: String,
     call_id: String,
+    #[serde(default)]
+    media_e2ee: u8,
 }
 
 #[derive(Deserialize)]
 struct MeetingTokenRequest {
     group_id: String,
     call_id: String,
+    #[serde(default)]
+    media_e2ee: u8,
 }
 
 pub(crate) async fn local_call_peer(
@@ -39,7 +56,11 @@ pub(crate) async fn local_call_peer(
              WHERE (b.user_id = caller.id AND b.blocked_id = peer.id)
                 OR (b.user_id = peer.id AND b.blocked_id = caller.id)
          ) LIMIT 1",
-    ).bind(caller).bind(peer).fetch_optional(db).await?;
+    )
+    .bind(caller)
+    .bind(peer)
+    .fetch_optional(db)
+    .await?;
     Ok(caller != peer && allowed.is_some())
 }
 
@@ -54,7 +75,11 @@ pub(crate) async fn local_group_call_recipients(
          JOIN group_members sender ON sender.group_id = member.group_id AND sender.user_id = ?
          JOIN users caller ON caller.id = sender.user_id
          WHERE member.group_id = ? AND member.user_id <> sender.user_id",
-    ).bind(caller).bind(group).fetch_all(db).await
+    )
+    .bind(caller)
+    .bind(group)
+    .fetch_all(db)
+    .await
 }
 
 /// Mint a LiveKit token for a one-to-one call. Direct-call rooms are isolated
@@ -64,6 +89,7 @@ async fn create_direct_token(
     auth: AuthUser,
     Json(body): Json<DirectTokenRequest>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    require_media_e2ee(body.media_e2ee)?;
     if body.peer_id == auth.0.id
         || body.call_id.len() > 96
         || !body.call_id.starts_with("dc_")
@@ -78,17 +104,20 @@ async fn create_direct_token(
         ));
     }
 
-    let allowed = local_call_peer(&state.db, &auth.0.id, &body.peer_id).await
-    .map_err(|_| {
-        (
-            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({"error": "Unable to validate friendship"})),
-        )
-    })?;
+    let allowed = local_call_peer(&state.db, &auth.0.id, &body.peer_id)
+        .await
+        .map_err(|_| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({"error": "Unable to validate friendship"})),
+            )
+        })?;
     if !allowed {
         return Err((
             axum::http::StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error": "Direct calls are limited to accepted friends on this server"})),
+            Json(
+                serde_json::json!({"error": "Direct calls are limited to accepted friends on this server"}),
+            ),
         ));
     }
 
@@ -138,7 +167,9 @@ async fn create_direct_token(
     };
 
     let now = chrono::Utc::now().timestamp() as usize;
-    let room = format!("direct_{}", body.call_id);
+    let mut pair = [&auth.0.id, &body.peer_id];
+    pair.sort();
+    let room = format!("e1_d_{}_{}_{}", pair[0], pair[1], body.call_id);
     let claims = serde_json::json!({
         "iss": key, "sub": auth.0.id, "nbf": now.saturating_sub(5), "exp": now + 60 * 60,
         "name": nickname,
@@ -147,7 +178,7 @@ async fn create_direct_token(
         }).to_string(),
         "video": {
             "roomJoin": true, "room": room, "canPublish": true, "canSubscribe": true,
-            "canPublishData": false
+            "canPublishData": true
         }
     });
     let token = encode(
@@ -163,7 +194,7 @@ async fn create_direct_token(
     })?;
 
     Ok(Json(
-        serde_json::json!({"url": url, "token": token, "room": room}),
+        serde_json::json!({"url": url, "token": token, "room": room, "media_e2ee": 1, "peers": [body.peer_id]}),
     ))
 }
 
@@ -175,6 +206,19 @@ async fn create_meeting_token(
     auth: AuthUser,
     Json(body): Json<MeetingTokenRequest>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    require_media_e2ee(body.media_e2ee)?;
+    if !body.call_id.starts_with("gc_")
+        || body.call_id.len() > 96
+        || !body
+            .call_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err((
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error":"Invalid meeting"})),
+        ));
+    }
     let membership: Option<(String, String, Option<String>)> = sqlx::query_as(
         "SELECT g.owner_id, u.nickname, u.avatar FROM group_members gm \
          JOIN `groups` g ON g.id = gm.group_id JOIN users u ON u.id = gm.user_id \
@@ -225,7 +269,15 @@ async fn create_meeting_token(
     };
 
     let now = chrono::Utc::now().timestamp() as usize;
-    let room = format!("group_{}_{}", body.group_id, body.call_id);
+    let peers = local_group_call_recipients(&state.db, &body.group_id, &auth.0.id)
+        .await
+        .map_err(|_| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({"error":"Unable to validate meeting membership"})),
+            )
+        })?;
+    let room = format!("e1_g_{}_{}", body.group_id, body.call_id);
     let is_host = owner_id == auth.0.id;
     let claims = serde_json::json!({
         "iss": key, "sub": auth.0.id, "nbf": now.saturating_sub(5), "exp": now + 6 * 60 * 60,
@@ -248,6 +300,18 @@ async fn create_meeting_token(
         )
     })?;
     Ok(Json(
-        serde_json::json!({"url": url, "token": token, "room": room, "is_host": is_host, "max_participants": 100}),
+        serde_json::json!({"url": url, "token": token, "room": room, "is_host": is_host, "max_participants": 100, "media_e2ee": 1, "peers": peers}),
     ))
+}
+
+#[test]
+fn reject_legacy_call_tokens() {
+    let direct: DirectTokenRequest =
+        serde_json::from_str(r#"{"peer_id":"p","call_id":"dc_1"}"#).unwrap();
+    let group: MeetingTokenRequest =
+        serde_json::from_str(r#"{"group_id":"g","call_id":"gc_1"}"#).unwrap();
+    assert!(require_media_e2ee(direct.media_e2ee).is_err());
+    assert!(require_media_e2ee(group.media_e2ee).is_err());
+    assert!(require_media_e2ee(1).is_ok());
+    assert!(require_media_e2ee(2).is_err());
 }

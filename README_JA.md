@@ -5,7 +5,9 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/バージョン-2.8.3-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/バージョン-2.8.4-orange)](client/package.json)
+
+**2.8.4** 同じサーバー内の音声通話、ビデオ通話、グループ会議ではエンドツーエンド暗号化が必須です。クライアントとサーバーを同時に更新してください。暗号化できない場合は通話を終了します。 [LiveKit](MEETING_DEPLOYMENT.md)
 
 **2.8.3** 連絡先の友だちの名前かチャットのタイトルをタップすると、他のサーバーの友だちの画像、表示名、完全なアドレス、オンライン状態を確認できます。メモの編集、メッセージ送信、本人確認、安全番号の照合、友だちの削除が可能です。通話ボタンは表示されません。双方のサーバーとクライアントを 2.8.3 に更新してください。 メモは自分のサーバーにのみ保存され、相手には送信されません。 モーメンツは同じサーバーの友だちにのみ公開されます。
 

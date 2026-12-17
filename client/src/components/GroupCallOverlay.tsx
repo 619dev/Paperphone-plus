@@ -37,7 +37,7 @@ export default function GroupCallOverlay() {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
           <div style={{ color: '#a9b2c3', fontSize: 12 }}>
-            {gc.status === 'connecting' ? t('meeting.joining') : `${formatDuration(gc.duration)} · ${participants.length + 1}/${gc.maxParticipants} ${t('meeting.people_unit')}`}
+            {gc.status === 'connecting' ? t('call.crypto_connecting') : `${formatDuration(gc.duration)} · 🔒 ${t('call.crypto_on')} · ${participants.length + 1}/${gc.maxParticipants} ${t('meeting.people_unit')}`}
             {gc.meetingMode === 'lecture' && ` · ${t('meeting.lecture_mode')}`}
           </div>
         </div>

@@ -1,4 +1,8 @@
 export const ja: Record<string, string> = {
+  'call.crypto_on': "エンドツーエンド暗号化済み",
+  'call.crypto_connecting': "暗号化接続を確立中…",
+  'call.crypto_unsupported': "この端末は暗号化通話に対応していません。アプリとOSを更新してください。",
+  'call.crypto_failed': "暗号化通話に失敗しました。全端末とサーバーを更新し、接続と本人確認用の鍵を確認してください。",
   'app.name': 'PaperPhonePlus', 'auth.login': 'ログイン', 'auth.register': '新規登録',
   'auth.forgot_password': "パスワードをお忘れですか？",
   'auth.reset_help': "ユーザー名、認証アプリの6桁のコード、新しいパスワードを入力してください。アカウントを復旧できるのは、二要素認証を有効にしていた場合のみです。",
