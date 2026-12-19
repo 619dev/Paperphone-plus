@@ -14,11 +14,11 @@ cargo test --manifest-path server/Cargo.toml
 The normal Rust run does not execute the ignored MySQL integration test. Use the explicit command below with a disposable local MySQL instance; the test account needs permission to create and drop its randomly named database. Do not use a production database. The fixture uses a local Unix socket and an ephemeral loopback WebSocket port; it does not require Redis. A failed run may leave its temporary database for investigation.
 
 
-## Server 2.8.5 identity repair
+## 2.8.5 identity repair
 
-Run `cargo test --manifest-path server/Cargo.toml single_account_repair -- --ignored` with `PP_GROUP_TEST_MYSQL_SOCKET` set to an isolated MySQL socket. Check a fresh login, TOTP, interrupted enrollment, conflicting devices and mutual verification. The profile footer remains 2.8.4.
+Run `cargo test --manifest-path server/Cargo.toml single_account_repair -- --ignored` with `PP_GROUP_TEST_MYSQL_SOCKET` set to an isolated MySQL socket. Check a fresh login, TOTP, interrupted enrollment, conflicting devices and mutual verification. Confirm that the Profile footer reads `PaperPhonePlus v2.8.5`.
 
-## 2.8.4 encrypted calls
+## 2.8.5 encrypted calls
 
 `test:security` checks signed key exchange with mocked transport and real identities. It also runs synthetic audio/video frames through the LiveKit worker, including key changes and tampered ciphertext. These tests do not simulate a live SFU or platform WebViews.
 
@@ -173,7 +173,7 @@ Check that an account with enabled two-factor authentication can reset its passw
 
 ## 2.6.8 shared frontend acceptance
 
-- Open Profile and confirm the footer reads `PaperPhonePlus v2.8.4`. Complete mutual verification and confirm the green Lucide check appears on the contact profile. Open a signed group message and confirm its signature indicator.
+- Open Profile and confirm the footer reads `PaperPhonePlus v2.8.5`. Complete mutual verification and confirm the green Lucide check appears on the contact profile. Open a signed group message and confirm its signature indicator.
 - Open the chat emoji panel. Confirm the toolbar and category tabs use Lucide icons. Select and send an emoji, confirm it appears in Recent, then open the sticker tab and send a sticker.
 - Check that the call speed control, QR scanner, language picker, and proxy controls display Lucide icons.
 
@@ -199,7 +199,7 @@ The automated MySQL suite seeds 1,999 local members and one remote member. It ch
 
 From `client`, run `npm run test:media-cache` and `npm run test:timeline`. The timeline test uses a temporary Chrome profile and loopback server. Set `CHROME_BIN` to the Chrome executable outside the default macOS installation. It checks a 60-post fixture, both back actions, scroll restoration at 1320 px, request counts, IndexedDB fallback and clearing.
 
-On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.8.4`. Open local and federated posts repeatedly, return during a video download, reconnect, and check for white screens or repeated downloads. Test manual refresh and reopening after five minutes. With text appearance enabled, restart the app, confirm no password dialog appears, unlock in Message privacy and verify the configured background lock still applies.
+On iOS and Android, verify the profile footer shows `PaperPhonePlus v2.8.5`. Open local and federated posts repeatedly, return during a video download, reconnect, and check for white screens or repeated downloads. Test manual refresh and reopening after five minutes. With text appearance enabled, restart the app, confirm no password dialog appears, unlock in Message privacy and verify the configured background lock still applies.
 
 ## Server 2.7.9 timeline maintenance acceptance
 
@@ -211,7 +211,7 @@ With federation publishing enabled on the test server, confirm both visibility a
 
 With server federation publishing enabled, open a timeline draft and verify the federation checkbox starts checked. Clear it and publish locally, then open a new draft and verify it starts checked again. With federation publishing disabled, verify the checkbox is hidden and the post stays local.
 
-With text appearance enabled and locked, enter Profile and check the red outline around Message privacy, the reminder copy, the close button and the opt-out checkbox. Close the reminder and re-enter Profile to verify it returns. Check the opt-out and verify it stays hidden after reloading with the same account. An unlocked or disabled text appearance setting should leave the reminder hidden. Verify the footer shows `PaperPhonePlus v2.8.4` and the reminder text is translated in all eight languages.
+With text appearance enabled and locked, enter Profile and check the red outline around Message privacy, the reminder copy, the close button and the opt-out checkbox. Close the reminder and re-enter Profile to verify it returns. Check the opt-out and verify it stays hidden after reloading with the same account. An unlocked or disabled text appearance setting should leave the reminder hidden. Verify the footer shows `PaperPhonePlus v2.8.5` and the reminder text is translated in all eight languages.
 
 ## 2.8.0 video cover acceptance
 

@@ -5,9 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/版本-2.8.4-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
+[![Version](https://img.shields.io/badge/版本-2.8.5-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
 
-**服务端 2.8.5** 在管理后台的用户列表中可单独重置身份密钥。先安装本次提交的客户端，再从一台可信设备登录并重新验证好友。旧密文可能无法恢复。 [↗](DEPLOY_CN.md)
+**2.8.5** 在管理后台的用户列表中可单独重置身份密钥。先安装2.8.5 客户端，再从一台可信设备登录并重新验证好友。旧密文可能无法恢复。 [↗](DEPLOY_CN.md)
 
 **2.8.4** 本服语音、视频通话和群会议强制使用端到端媒体加密。请同步升级客户端和服务端。不支持加密时通话会停止，不会切换到未加密模式。 [LiveKit](MEETING_DEPLOYMENT.md)
 

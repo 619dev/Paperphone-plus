@@ -5,9 +5,9 @@ A WeChat-style end-to-end encrypted instant messaging app with stateless ECDH + 
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Version-2.8.4-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
+[![Version](https://img.shields.io/badge/Version-2.8.5-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
 
-**Server 2.8.5** Admins can reset one account’s identity keys in Users. Install the client from this revision, sign in on one trusted device and verify contacts again. Old ciphertext may be unrecoverable. [↗](DEPLOY_EN.md)
+**2.8.5** Admins can reset one account’s identity keys in Users. Install client 2.8.5, sign in on one trusted device and verify contacts again. Old ciphertext may be unrecoverable. [↗](DEPLOY_EN.md)
 
 **2.8.4** Local voice calls, video calls and group meetings require end-to-end media encryption. Upgrade clients and server together. Calls stop if encryption is unavailable. [LiveKit](MEETING_DEPLOYMENT.md)
 
