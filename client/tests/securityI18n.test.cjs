@@ -14,7 +14,7 @@ async function run() {
   mod.filename = path.join(__dirname, 'i18n-runtime.cjs'); mod.paths = module.paths
   mod._compile(result.outputFiles[0].text, mod.filename)
   const api = mod.exports
-  const keys = Object.keys(api.zh).filter(key => /^(verify|crypto|grouptrust|call)\./.test(key)).concat(['safety.description', 'safety.verify_steps', 'chat.presentation_password_prompt', 'chat.presentation_unlock_password_prompt'])
+  const keys = Object.keys(api.zh).filter(key => /^(verify|crypto|grouptrust|call)\./.test(key)).concat(['auth.repair_device', 'safety.description', 'safety.verify_steps', 'chat.presentation_password_prompt', 'chat.presentation_unlock_password_prompt'])
   assert.ok(keys.length >= 96)
   const accountDeletionKeys = [
     'profile.account_deletion', 'profile.inactivity_deletion', 'profile.inactivity_desc',

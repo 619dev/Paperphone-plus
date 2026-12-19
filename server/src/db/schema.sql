@@ -428,6 +428,7 @@ SET u.last_login_at = GREATEST(u.created_at, u.last_seen, COALESCE(s.last_active
 WHERE u.last_login_at IS NULL;
 
 -- Password recovery is limited per enrolled account and cannot reuse a reset code.
+ALTER TABLE users ADD COLUMN key_reset_id VARCHAR(36) DEFAULT NULL;
 ALTER TABLE users ADD COLUMN password_reset_version INT UNSIGNED NOT NULL DEFAULT 0;
 ALTER TABLE user_totp ADD COLUMN reset_window_started_at DATETIME DEFAULT NULL;
 ALTER TABLE user_totp ADD COLUMN reset_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0;

@@ -1,4 +1,5 @@
 export const en: Record<string, string> = {
+  'auth.repair_device': "Sign in on the device that completed the reset. If lost, ask the administrator for another reset.",
   'app.name': 'PaperPhonePlus',
   'auth.login': 'Log In',
   'auth.forgot_password': "Forgot password?",

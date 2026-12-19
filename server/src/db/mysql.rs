@@ -143,7 +143,7 @@ pub async fn run_schema(pool: &sqlx::MySqlPool) {
     sqlx::query("SELECT last_online_at FROM users LIMIT 0")
         .execute(pool).await.expect("User online timestamp migration incomplete");
 
-    sqlx::query("SELECT password_reset_version FROM users LIMIT 0")
+    sqlx::query("SELECT key_reset_id, password_reset_version FROM users LIMIT 0")
         .execute(pool).await.expect("Password recovery user migration incomplete");
     sqlx::query("SELECT reset_window_started_at, reset_attempts, last_reset_totp_step FROM user_totp LIMIT 0")
         .execute(pool).await.expect("Password recovery 2FA migration incomplete");

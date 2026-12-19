@@ -5,7 +5,9 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Версия-2.8.4-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Версия-2.8.4-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
+
+**Сервер 2.8.5** В разделе пользователей администратор может сбросить ключи одной учётной записи. Установите клиент из этой ревизии, войдите с одного доверенного устройства и заново проверьте контакты. Старые сообщения могут стать недоступны. [↗](DEPLOY_EN.md)
 
 **2.8.4** Для голосовых и видеозвонков и групповых встреч на одном сервере обязательно сквозное шифрование. Обновите клиенты и сервер одновременно. Если шифрование недоступно, звонок прекращается. [LiveKit](MEETING_DEPLOYMENT.md)
 

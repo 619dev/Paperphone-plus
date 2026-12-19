@@ -3,6 +3,7 @@ export const fr: Record<string, string> = {
   'call.crypto_connecting': "Sécurisation de l’appel…",
   'call.crypto_unsupported': "Cet appareil ne prend pas en charge les appels chiffrés de bout en bout. Mettez à jour l’application et le système.",
   'call.crypto_failed': "Échec de l’appel sécurisé. Mettez à jour les clients et le serveur, puis vérifiez la connexion et les clés d’identité.",
+  'auth.repair_device': "Connectez-vous sur l’appareil de réinitialisation. En cas de perte, demandez une nouvelle réinitialisation à l’administrateur.",
   'app.name': 'PaperPhonePlus', 'auth.login': 'Connexion', 'auth.register': 'Inscription',
   'auth.forgot_password': "Mot de passe oublié ?",
   'auth.reset_help': "Saisissez votre nom d’utilisateur, le code à six chiffres de votre application d’authentification et un nouveau mot de passe. La récupération exige que l’authentification à deux facteurs ait été activée au préalable.",

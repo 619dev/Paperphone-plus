@@ -1,5 +1,6 @@
 export const zh: Record<string, string> = {
   // Auth
+  'auth.repair_device': "请使用完成密钥重置的设备登录。若已丢失，请联系管理员再次重置。",
   'app.name': 'PaperPhonePlus',
   'auth.login': '登录',
   'auth.forgot_password': "忘记密码？",

@@ -5,7 +5,9 @@ WeChat 스타일의 종단간 암호화 메신저. 무상태 ECDH + XSalsa20-Pol
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/버전-2.8.4-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/버전-2.8.4-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
+
+**서버 2.8.5** 관리자는 사용자 목록에서 한 계정의 키를 재설정할 수 있습니다. 이번 변경이 포함된 앱을 설치하고 신뢰하는 기기 한 대에서 로그인한 후 친구를 다시 인증하세요. 이전 암호문은 복구되지 않을 수 있습니다. [↗](DEPLOY_EN.md)
 
 **2.8.4** 같은 서버의 음성 및 영상 통화와 그룹 회의에는 종단 간 암호화가 필수입니다. 클라이언트와 서버를 함께 업데이트하세요. 암호화할 수 없으면 통화가 종료됩니다. [LiveKit](MEETING_DEPLOYMENT.md)
 

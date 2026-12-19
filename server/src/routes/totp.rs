@@ -146,7 +146,7 @@ async fn verify_totp(
         return Err((axum::http::StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "error": "Invalid TOTP code" }))));
     }
 
-    let (token, refresh_token) = create_login_session(&state, &claims.id, &claims.username, &headers, claims.password_reset_version.unwrap_or_default()).await?;
+    let (token, refresh_token) = create_login_session(&state, &claims.id, &claims.username, &headers, claims.password_reset_version.unwrap_or_default(), body.key_repair.as_ref()).await?;
 
     let user: Option<(String, String, String, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT id, username, nickname, avatar, ik_pub FROM users WHERE id = ?"
@@ -161,6 +161,7 @@ async fn verify_totp(
 
 #[derive(Deserialize)]
 struct VerifyWithTokenReq {
+    key_repair: Option<super::key_repair::Bundle>,
     login_token: String,
     code: String,
 }
@@ -196,6 +197,7 @@ async fn disable_totp(
 
 #[derive(Deserialize)]
 struct RecoveryReq {
+    key_repair: Option<super::key_repair::Bundle>,
     login_token: String,
     code: String,
 }
@@ -239,7 +241,7 @@ async fn use_recovery_code(
             return Err((axum::http::StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "error": "Invalid recovery code" }))));
         }
 
-        let (token, refresh_token) = create_login_session(&state, &claims.id, &claims.username, &headers, claims.password_reset_version.unwrap_or_default()).await?;
+        let (token, refresh_token) = create_login_session(&state, &claims.id, &claims.username, &headers, claims.password_reset_version.unwrap_or_default(), body.key_repair.as_ref()).await?;
 
         Ok(Json(serde_json::json!({ "token": token, "refresh_token": refresh_token, "remaining_codes": codes.len() })))
     } else {

@@ -7,6 +7,14 @@ Users enter the public **server backend URL** in a native client. The server-pro
 Uploads live on the server's persistent volume. Avatars and social/timeline media are permanent; private and group chat attachments default to 14 days via `CHAT_FILE_RETENTION_DAYS`. Existing R2 deployments can still trigger the read-only automatic migration by manually passing `R2_*` variables to the server during an upgrade. Docker Compose no longer preset them; remove them after migration.
 
 
+## Server 2.8.5 single-account identity reset
+
+Startup adds nullable `users.key_reset_id`. Rebuild and install the client from this commit even though its version remains 2.8.4. Verify the account holder, back up data and end active calls. Issued LiveKit tokens are not revoked by an account reset.
+
+In the home server’s admin Users list, choose **Reset identity keys** and type the exact username. Only this account loses its sessions, old public bundle and one-time prekeys. Password, TOTP, contacts and message records remain. Pause messaging until the user signs in on one trusted device with the updated build. Private keys stay on that device. Successful enrollment rotates group key epochs. A different device cannot replace the enrolled identity. Another reset is needed if those keys are lost.
+
+Compare new safety numbers offline, repeat mutual verification and test new messages and calls. Old ciphertext may become unreadable without the old private keys.
+
 ## 2.8.4 encrypted calls
 
 Upgrade the Rust server and every app together. Bundle the complete `client/dist`, including the LiveKit E2EE worker. Use a trusted `wss://` URL in production and replace default credentials. End legacy meetings before rollout. Previously issued tokens remain valid until expiry. Require Web Crypto, Workers and WebRTC encoded transforms. Verify audio, video, a third participant joining and leaving, and reconnects. Old clients and missing workers must fail closed. Media encryption does not hide signaling, meeting controls or membership. Verify identities separately.

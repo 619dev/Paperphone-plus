@@ -14,6 +14,10 @@ cargo test --manifest-path server/Cargo.toml
 The normal Rust run does not execute the ignored MySQL integration test. Use the explicit command below with a disposable local MySQL instance; the test account needs permission to create and drop its randomly named database. Do not use a production database. The fixture uses a local Unix socket and an ephemeral loopback WebSocket port; it does not require Redis. A failed run may leave its temporary database for investigation.
 
 
+## Server 2.8.5 identity repair
+
+Run `cargo test --manifest-path server/Cargo.toml single_account_repair -- --ignored` with `PP_GROUP_TEST_MYSQL_SOCKET` set to an isolated MySQL socket. Check a fresh login, TOTP, interrupted enrollment, conflicting devices and mutual verification. The profile footer remains 2.8.4.
+
 ## 2.8.4 encrypted calls
 
 `test:security` checks signed key exchange with mocked transport and real identities. It also runs synthetic audio/video frames through the LiveKit worker, including key changes and tampered ciphertext. These tests do not simulate a live SFU or platform WebViews.

@@ -73,6 +73,10 @@ impl WsClients {
         self.inner.get(user_id).map(|s| !s.is_empty()).unwrap_or(false)
     }
 
+    pub fn revoke_all(&self, user_id: &str) {
+        self.send_serialized(user_id, SESSION_REVOKED_EVENT);
+    }
+
     pub fn revoke_session(&self, user_id: &str, session_id: &str) {
         if let Some(set) = self.inner.get(user_id) {
             for &conn_id in set.iter() {
@@ -162,6 +166,10 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                         }
                     }
 
+                    else if !crate::routes::auth::allow_legacy_token(&state, &claims.id).await {
+                        let _ = tx.send(SESSION_REVOKED_EVENT.to_owned());
+                        break;
+                    }
                     state.ws_clients.register(&claims.id, conn_id, tx.clone(), session_id.as_deref());
 
                     // Mark online

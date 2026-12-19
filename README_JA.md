@@ -5,7 +5,9 @@ WeChat スタイルのエンドツーエンド暗号化メッセンジャー。�
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/バージョン-2.8.4-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/バージョン-2.8.4-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
+
+**サーバー 2.8.5** 管理画面のユーザー一覧で個別に鍵をリセットできます。この変更を含むアプリを導入し、信頼できる端末1台でログインして友だちを再確認してください。過去の暗号文は復元できない場合があります。 [↗](DEPLOY_EN.md)
 
 **2.8.4** 同じサーバー内の音声通話、ビデオ通話、グループ会議ではエンドツーエンド暗号化が必須です。クライアントとサーバーを同時に更新してください。暗号化できない場合は通話を終了します。 [LiveKit](MEETING_DEPLOYMENT.md)
 

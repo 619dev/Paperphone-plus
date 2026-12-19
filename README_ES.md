@@ -5,7 +5,9 @@ Una aplicación de mensajería instantánea cifrada de extremo a extremo, estilo
 [![Rust](https://img.shields.io/badge/Rust-stable-orange)](#) [![React](https://img.shields.io/badge/React-19-blue)](#) [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](#) [![MySQL](https://img.shields.io/badge/MySQL-8.0-blue)](#) [![Redis](https://img.shields.io/badge/Redis-7.x-red)](#) [![WebRTC](https://img.shields.io/badge/WebRTC-LiveKit%20SFU-orange)](#) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 
-[![Version](https://img.shields.io/badge/Versión-2.8.4-orange)](client/package.json)
+[![Version](https://img.shields.io/badge/Versión-2.8.4-orange)](client/package.json) [![Server](https://img.shields.io/badge/Server-2.8.5-blue)](server/Cargo.toml)
+
+**Servidor 2.8.5** En Usuarios, el administrador puede restablecer las claves de una cuenta. Instala el cliente de esta revisión, inicia sesión en un solo dispositivo de confianza y verifica los contactos de nuevo. Los mensajes antiguos podrían quedar ilegibles. [↗](DEPLOY_EN.md)
 
 **2.8.4** Las llamadas de voz y vídeo y las reuniones de grupo del servidor local requieren cifrado de extremo a extremo. Actualiza los clientes y el servidor a la vez. Sin cifrado, la llamada se interrumpe. [LiveKit](MEETING_DEPLOYMENT.md)
 

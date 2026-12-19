@@ -24,12 +24,15 @@ pub struct RegisterReq {
 
 #[derive(Deserialize)]
 pub struct PrekeyItem {
-    key_id: i32,
-    opk_pub: String,
+    pub(super) key_id: i32,
+    pub(super) opk_pub: String,
 }
 
 #[derive(Deserialize)]
 pub struct LoginReq {
+    key_repair: Option<super::key_repair::Bundle>,
+    #[serde(default)]
+    supports_key_repair: bool,
     username: String,
     password: String,
 }
@@ -58,6 +61,7 @@ pub(super) async fn create_login_session(
     username: &str,
     headers: &HeaderMap,
     password_reset_version: u32,
+    repair: Option<&super::key_repair::Bundle>,
 ) -> Result<(String, String), (axum::http::StatusCode, Json<serde_json::Value>)> {
     let db_error = |error: sqlx::Error| {
         tracing::error!(%error, "Unable to create login session");
@@ -79,6 +83,7 @@ pub(super) async fn create_login_session(
             "error": "Invalid or expired credentials"
         }))));
     }
+    let changes = super::key_repair::install(&mut tx,user_id,repair).await?;
     sqlx::query("UPDATE users SET last_login_at = NOW() WHERE id = ?")
         .bind(user_id).execute(&mut *tx).await.map_err(db_error)?;
     sqlx::query(
@@ -91,6 +96,7 @@ pub(super) async fn create_login_session(
     .execute(&mut *tx).await.map_err(db_error)?;
     tx.commit().await.map_err(db_error)?;
 
+    for (group,epoch) in changes { super::groups::notify_rotation(state,&group,epoch,None).await; }
     let token = sign_token(user_id, username, Some(&session_id), &state.config.jwt_secret);
     Ok((token, format!("{session_id}.{raw}")))
 }
@@ -174,7 +180,7 @@ async fn register(
         }
     }
 
-    let (token, refresh_token) = create_login_session(&state, &id, &body.username, &headers, 0).await?;
+    let (token, refresh_token) = create_login_session(&state, &id, &body.username, &headers, 0, None).await?;
 
     Ok((axum::http::StatusCode::CREATED, Json(serde_json::json!({
         "token": token, "refresh_token": refresh_token,
@@ -191,14 +197,14 @@ async fn login(
         return Err((axum::http::StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "Missing fields" }))));
     }
 
-    let user: Option<(String, String, String, Option<String>, String, Option<String>, u32)> = sqlx::query_as(
-        "SELECT id, username, nickname, avatar, password, ik_pub, password_reset_version FROM users WHERE username = ?"
+    let user: Option<(String, String, String, Option<String>, String, Option<String>, u32, Option<String>, String)> = sqlx::query_as(
+        "SELECT id, username, nickname, avatar, password, ik_pub, password_reset_version, key_reset_id, kem_pub FROM users WHERE username = ?"
     )
     .bind(&body.username)
     .fetch_optional(&state.db).await
     .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))))?;
 
-    let (id, username, nickname, avatar, pw_hash, ik_pub, password_reset_version) = user
+    let (id, username, nickname, avatar, pw_hash, ik_pub, password_reset_version, reset_id, kem_pub) = user
         .ok_or_else(|| (axum::http::StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "error": "Invalid credentials" }))))?;
 
     // Verify password
@@ -208,6 +214,16 @@ async fn login(
         .verify_password(body.password.as_bytes(), &parsed_hash)
         .map_err(|_| (axum::http::StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "error": "Invalid credentials" }))))?;
 
+    if let (Some(reset_id), None) = (reset_id, &body.key_repair) {
+        if !body.supports_key_repair {
+            return Err((axum::http::StatusCode::UPGRADE_REQUIRED,
+                Json(serde_json::json!({"error":"Update the app to repair identity keys"}))));
+        }
+        // No session or key changes before the normal password/TOTP flow finishes.
+        return Ok(Json(serde_json::json!({"key_challenge":{
+            "id": id, "reset_id": reset_id, "ik_pub": ik_pub, "kem_pub": kem_pub
+        }})));
+    }
     // Check 2FA
     let totp_enabled: Option<(i8,)> = sqlx::query_as(
         "SELECT enabled FROM user_totp WHERE user_id = ? AND enabled = 1"
@@ -221,7 +237,8 @@ async fn login(
         return Ok(Json(serde_json::json!({ "requires_2fa": true, "login_token": login_token })));
     }
 
-    let (token, refresh_token) = create_login_session(&state, &id, &username, &headers, password_reset_version).await?;
+    let (token, refresh_token) = create_login_session(&state, &id, &username, &headers, password_reset_version, body.key_repair.as_ref()).await?;
+    let ik_pub = body.key_repair.map(|b| b.ik_pub).or(ik_pub);
 
     Ok(Json(serde_json::json!({
         "token": token, "refresh_token": refresh_token,
@@ -324,4 +341,10 @@ pub fn extract_ip(headers: &HeaderMap) -> Option<String> {
                 .and_then(|v| v.to_str().ok())
                 .map(|v| v.to_string())
         })
+}
+
+// Tokens predating device sessions cannot be revoked via the sessions table.
+pub(crate) async fn allow_legacy_token(state: &AppState, id: &str) -> bool {
+    matches!(sqlx::query_scalar::<_, Option<String>>("SELECT key_reset_id FROM users WHERE id=?")
+        .bind(id).fetch_one(&state.db).await, Ok(None))
 }

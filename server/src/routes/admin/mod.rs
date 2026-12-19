@@ -26,6 +26,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/reports/{id}/dismiss", post(dismiss_report))
         .route("/api/content/{content_type}/{id}", delete(delete_content))
         .route("/api/content/{content_type}/{id}/preview", get(preview_content))
+        .route("/api/users/{id}/reset-keys", post(reset_keys))
         .route("/api/users/{id}/ban", post(ban_user))
 }
 
@@ -81,6 +82,20 @@ macro_rules! require_admin {
 }
 
 mod timeline;
+
+#[derive(Deserialize)]
+struct ResetKeys { username: String }
+
+async fn reset_keys(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<ResetKeys>,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    require_admin!(headers, state);
+    super::key_repair::reset(&state, &id, &body.username).await?;
+    Ok(Json(serde_json::json!({"ok":true})))
+}
 
 async fn admin_stats(
     State(state): State<Arc<AppState>>,
@@ -150,8 +165,8 @@ async fn directory(
 ) -> Result<Json<serde_json::Value>, AdminError> {
     require_admin!(headers, state);
     let offset = page.offset.unwrap_or_default();
-    let users: Vec<(String, String, chrono::NaiveDateTime, Option<chrono::NaiveDateTime>)> = sqlx::query_as(
-        "SELECT id, username, created_at, last_online_at FROM users ORDER BY created_at DESC, id LIMIT 50 OFFSET ?"
+    let users: Vec<(String, String, chrono::NaiveDateTime, Option<chrono::NaiveDateTime>, i64)> = sqlx::query_as(
+        "SELECT id, username, created_at, last_online_at, CAST(key_reset_id IS NOT NULL AND ik_pub='' AS SIGNED) FROM users ORDER BY created_at DESC, id LIMIT 50 OFFSET ?"
     ).bind(offset).fetch_all(&state.db).await.map_err(admin_database_error)?;
     let groups: Vec<(String, i64)> = sqlx::query_as(
         "SELECT g.name, COUNT(m.user_id) FROM `groups` g LEFT JOIN group_roster m ON m.group_id = g.id
@@ -160,9 +175,9 @@ async fn directory(
     let (group_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM `groups`")
         .fetch_one(&state.db).await.map_err(admin_database_error)?;
     Ok(Json(serde_json::json!({
-        "users": users.iter().map(|(id, username, created, last_online)| serde_json::json!({
+        "users": users.iter().map(|(id, username, created, last_online, pending)| serde_json::json!({
             "id": id, "username": username, "created_at": created.and_utc().timestamp_millis(),
-            "last_online_at": last_online.map(|time| time.and_utc().timestamp_millis())
+            "reset_pending": *pending != 0, "last_online_at": last_online.map(|time| time.and_utc().timestamp_millis())
         })).collect::<Vec<_>>(),
         "groups": groups.iter().map(|(name, count)| serde_json::json!({
             "name": name, "member_count": count

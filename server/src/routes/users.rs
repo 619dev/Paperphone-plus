@@ -279,24 +279,26 @@ async fn update_keys(
     auth: AuthUser,
     Json(body): Json<UpdateKeysReq>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
-    sqlx::query("UPDATE users SET ik_pub = ?, spk_pub = ?, spk_sig = ?, kem_pub = ? WHERE id = ?")
+    let mut tx = state.db.begin().await.map_err(account_db_error)?;
+    let reset: Option<String> = sqlx::query_scalar("SELECT key_reset_id FROM users WHERE id=? FOR UPDATE")
+        .bind(&auth.0.id).fetch_one(&mut *tx).await.map_err(account_db_error)?;
+    if reset.is_some() {
+        return Err((axum::http::StatusCode::CONFLICT, Json(serde_json::json!({"error":"Device identity is protected"}))));
+    }
+    sqlx::query("UPDATE users SET ik_pub=?,spk_pub=?,spk_sig=?,kem_pub=? WHERE id=?")
         .bind(&body.ik_pub).bind(&body.spk_pub).bind(&body.spk_sig).bind(&body.kem_pub).bind(&auth.0.id)
-        .execute(&state.db).await
-        .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))))?;
-
-    super::groups::rotate_identity_groups(&state, &auth.0.id).await?;
-
-    // Replace prekeys
+        .execute(&mut *tx).await.map_err(account_db_error)?;
     if let Some(prekeys) = &body.prekeys {
         sqlx::query("DELETE FROM prekeys WHERE user_id = ?")
-            .bind(&auth.0.id).execute(&state.db).await.ok();
+            .bind(&auth.0.id).execute(&mut *tx).await.map_err(account_db_error)?;
         for pk in prekeys {
             sqlx::query("INSERT INTO prekeys (user_id, key_id, opk_pub) VALUES (?, ?, ?)")
                 .bind(&auth.0.id).bind(pk.key_id).bind(&pk.opk_pub)
-                .execute(&state.db).await.ok();
+                .execute(&mut *tx).await.map_err(account_db_error)?;
         }
     }
-
+    tx.commit().await.map_err(account_db_error)?;
+    super::groups::rotate_identity_groups(&state, &auth.0.id).await?;
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 

@@ -1,4 +1,5 @@
 import { CachedImage } from '../components/CachedMedia'
+import { prepareRepair } from '../crypto/identityRepair'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { get, post, put } from '../api/http'
@@ -84,6 +85,7 @@ export default function Login() {
     setLatency(prev => ({ ...prev, [id]: ms }))
   }
 
+  const [repair, setRepair] = useState<Awaited<ReturnType<typeof prepareRepair>>>()
   // 2FA state
   const [needs2fa, setNeeds2fa] = useState(false)
   const [loginToken, setLoginToken] = useState('')
@@ -269,17 +271,22 @@ export default function Login() {
         setAuth(res.token, res.user, res.refresh_token)
         navigate('/chats')
       } else {
-        const res = await post('/api/auth/login', { username, password })
+        const credentials = { username, password, supports_key_repair: true }
+        let res = await post('/api/auth/login', credentials)
+        const plan = res.key_challenge ? await prepareRepair(res.key_challenge) : undefined
+        if (plan) res = await post('/api/auth/login', { ...credentials, key_repair: plan.publicBundle })
+        setRepair(plan)
 
         if (res.requires_2fa) {
           setNeeds2fa(true)
           setLoginToken(res.login_token)
         } else {
+          await plan?.commit(res.user)
           setAuth(res.token, res.user, res.refresh_token)
-          // Restore or generate keys after login
-          await ensureKeysExist()
-          // Check if local keys match server (fixes existing old accounts)
-          await checkKeyConsistency()
+          if (!plan) {
+            await ensureKeysExist()
+            await checkKeyConsistency()
+          }
           navigate('/chats')
         }
       }
@@ -295,10 +302,13 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      const res = await post('/api/totp/verify', { login_token: loginToken, code: totpCode })
+      const res = await post('/api/totp/verify', { login_token: loginToken, code: totpCode, key_repair: repair?.publicBundle })
+      await repair?.commit(res.user)
       setAuth(res.token, res.user, res.refresh_token)
-      await ensureKeysExist()
-      await checkKeyConsistency()
+      if (!repair) {
+        await ensureKeysExist()
+        await checkKeyConsistency()
+      }
       navigate('/chats')
     } catch (err: any) {
       setError(err.message || t('common.error'))

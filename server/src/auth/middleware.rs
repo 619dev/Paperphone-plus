@@ -56,6 +56,10 @@ impl FromRequestParts<Arc<AppState>> for AuthUser {
                     }
                     sqlx::query("UPDATE sessions SET last_active=NOW() WHERE id=?")
                         .bind(session_id).execute(&state.db).await.ok();
+                } else if !crate::routes::auth::allow_legacy_token(state, &claims.id).await {
+                    return Err((StatusCode::UNAUTHORIZED, axum::Json(serde_json::json!({
+                        "error":"Session revoked","code":"session_revoked","logout":true
+                    }))));
                 }
                 Ok(AuthUser(claims))
             }

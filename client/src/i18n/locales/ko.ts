@@ -3,6 +3,7 @@ export const ko: Record<string, string> = {
   'call.crypto_connecting': "암호화 연결 설정 중…",
   'call.crypto_unsupported': "이 기기는 종단 간 암호화 통화를 지원하지 않습니다. 앱과 운영체제를 업데이트하세요.",
   'call.crypto_failed': "암호화 통화에 실패했습니다. 모든 클라이언트와 서버를 업데이트하고 연결과 신원 키를 확인하세요.",
+  'auth.repair_device': "재설정을 완료한 기기에서 로그인하세요. 기기를 분실했다면 관리자에게 다시 재설정을 요청하세요.",
   'app.name': 'PaperPhonePlus', 'auth.login': '로그인', 'auth.register': '회원가입',
   'auth.forgot_password': "비밀번호를 잊으셨나요?",
   'auth.reset_help': "사용자 이름, 인증 앱의 6자리 코드, 새 비밀번호를 입력하세요. 2단계 인증을 미리 활성화한 계정만 복구할 수 있습니다.",

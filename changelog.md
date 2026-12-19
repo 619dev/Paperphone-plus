@@ -5,6 +5,11 @@ All notable changes and new features are recorded here. Historical entries below
 所有重要版本改动和新特性统一记录于此。下方历史条目由仓库原有文档迁移而来。
 
 
+## Server 2.8.5 / 服务端 2.8.5
+
+- 管理员可重置单账号身份密钥。下次登录重新生成，防止其他设备回写旧密钥。
+- Revoke sessions, replace public keys on authenticated enrollment and rotate group epochs. Rebuild the shared client from this revision. Its version remains 2.8.4.
+
 ## 2.8.4 (2026-12-17)
 
 - 本服语音、视频和群会议启用强制端到端媒体加密，新增八种语言的加密状态和失败提示。

@@ -7,6 +7,7 @@ pub mod federated_contacts;
 mod federated_groups;
 pub mod federated_group_chat;
 pub mod auth;
+mod key_repair;
 mod password_recovery;
 pub mod users;
 pub mod friends;
